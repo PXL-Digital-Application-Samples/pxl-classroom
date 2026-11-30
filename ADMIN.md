@@ -429,7 +429,7 @@ PXL_APP_CLIENT_ID=... PXL_APP_PRIVATE_KEY="$(cat key.pem)" node scripts/check-in
 
 **Recent re-approval triggers in this project:**
 - `organization_administration: read` - current Enhanced Billing endpoint requirement, used by the weekly usage report. This is an organization permission and is distinct from repository `administration: write`.
-- `actions: write` - `workflow_dispatch` from the Admin UI / Usage view. Without it the SPA's "Generate now", "Publish", and "Retry acceptance" buttons return 403 (`Resource not accessible by integration`).
+- `actions: write` - `workflow_dispatch` from the Admin UI / Usage view. Without it the SPA's "Generate now", "Publish", and "Retry acceptance" buttons return 403 (`Resource not accessible by integration`). GitHub gives the same answer when the signed-in account has no write on the hub, so on a refusal the SPA reads that account's permission on the hub and the message says which of the two it is, naming the account (`frontend/src/lib/dispatch-failure.js`). A message that names an account is fixed by signing in with the right one or giving that one write, not by changing the App.
 
 ## 7. Verification checklist (after major changes)
 

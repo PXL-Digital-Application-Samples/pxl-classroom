@@ -69,13 +69,24 @@ async function readOrgAdmin(request, org) {
   }
 }
 
-export async function readHubWritable(request, hubOwner, hubRepo) {
+/**
+ * Whether this account may write to a repository, as GitHub answers the
+ * account: `true`, `false`, or `null` when the answer could not be read (a
+ * failed read, or a body without `permissions`). Unreadable is not "no".
+ */
+export async function readRepoPush(request, owner, repo) {
   try {
-    const res = await request('GET', `/repos/${hubOwner}/${hubRepo}`)
-    return Boolean(res?.ok && res.data?.permissions?.push)
+    const res = await request('GET', `/repos/${owner}/${repo}`)
+    const push = res?.ok ? res.data?.permissions?.push : undefined
+    return typeof push === 'boolean' ? push : null
   } catch {
-    return false
+    return null
   }
+}
+
+/** The positive signal: only a readable `true` counts. */
+export async function readHubWritable(request, hubOwner, hubRepo) {
+  return (await readRepoPush(request, hubOwner, hubRepo)) === true
 }
 
 /** The registry row for `org`, as lib/org-registry.mjs judges the response. */

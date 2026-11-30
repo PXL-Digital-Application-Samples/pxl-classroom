@@ -414,6 +414,10 @@ test.describe('17 - Immediate Freeze, Lockdown & Preservation Workflows & Modal 
         body: JSON.stringify({ message: 'Resource not accessible by integration' }),
       });
     });
+    // The signed-in account may write to the hub, so the refusal is the App's
+    // (frontend/src/lib/dispatch-failure.js; spec 122 is the other cause).
+    await page.route('**/repos/PXL-Digital-Application-Samples/pxl-classroom', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ full_name: 'PXL-Digital-Application-Samples/pxl-classroom', permissions: { pull: true, push: true } }) }));
 
     await page.goto(`/dashboard/${ORG}/${assignmentId}`);
     // Wait for the assignment to actually be loaded before touching a menu.
@@ -432,7 +436,7 @@ test.describe('17 - Immediate Freeze, Lockdown & Preservation Workflows & Modal 
     await modal.getByRole('button', { name: /Confirm Freeze/i }).click();
 
     // Verify detailed error toast
-    await expect(page.locator('.toast', { hasText: /the GitHub App's user-to-server token doesn't have actions:write/i })).toBeVisible();
+    await expect(page.locator('.toast', { hasText: /may write to PXL-Digital-Application-Samples\/pxl-classroom, so it is the GitHub App that was refused: its installation there does not have actions:write/ })).toBeVisible();
   });
 
   test('Scenario 5 (Modal Dismissal Resilience & Non-Mutation): Modal dismisses cleanly without triggering actions', async ({ page }) => {

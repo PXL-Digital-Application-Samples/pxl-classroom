@@ -12,6 +12,7 @@ import { commitWithRebase, commitFailureMessage } from '../../../lib/gittree.mjs
 import { conflictAction, isShaConflict, REFUSE } from '../../../lib/write-conflict.mjs'
 import { GITHUB_API_VERSION } from '../../../lib/github-api-version.mjs'
 import { applyStudentPermission } from '../../../lib/permission-change.mjs'
+import { dispatchRefused, explainDispatchFailure, readDispatchAccount } from './dispatch-failure.js'
 
 const API_BASE = 'https://api.github.com'
 
@@ -731,7 +732,8 @@ export async function triggerWorkflow(token, owner, repo, workflowId, inputsOrRe
 
   const body = { ref }
   if (inputs && Object.keys(inputs).length > 0) body.inputs = inputs
-  return ghApi(token, 'POST', `/repos/${owner}/${repo}/actions/workflows/${workflowId}/dispatches`, body)
+  const res = await ghApi(token, 'POST', `/repos/${owner}/${repo}/actions/workflows/${workflowId}/dispatches`, body)
+  return withDispatchAccount(token, owner, repo, res)
 }
 
 /**
@@ -750,7 +752,8 @@ export async function triggerWorkflow(token, owner, repo, workflowId, inputsOrRe
 export async function dispatchWorkflowRun(token, owner, repo, workflowId, inputs = {}, ref = 'main') {
   const body = { ref, return_run_details: true }
   if (inputs && Object.keys(inputs).length > 0) body.inputs = inputs
-  const res = await ghApi(token, 'POST', `/repos/${owner}/${repo}/actions/workflows/${workflowId}/dispatches`, body)
+  const res = await withDispatchAccount(token, owner, repo,
+    await ghApi(token, 'POST', `/repos/${owner}/${repo}/actions/workflows/${workflowId}/dispatches`, body))
   const runId = Number(res.data?.workflow_run_id) || null
   return {
     ...res,
@@ -793,25 +796,16 @@ export async function getWorkflowRunByRequestId(token, owner, repo, workflowId, 
   }
 }
 
-/**
- * Format a workflow_dispatch failure for the toast. Prefers GitHub's own
- * message because 403/404 almost never means "user has no access" - for a
- * hub collaborator it usually means the App's user-to-server token lacks
- * actions:write, or the workflow file isn't on the dispatched ref. The
- * old canned "ask a hub admin to add you as a collaborator" hid this.
- */
-export function explainDispatchFailure(res, fallback) {
-  const msg = res.data?.message
-  if (msg === 'Resource not accessible by integration') {
-    return `${fallback}: the GitHub App's user-to-server token doesn't have actions:write. A hub admin needs to add that permission to the App and have each participating org re-approve it.`
-  }
-  if (res.status === 404) {
-    return `${fallback}: workflow not found. Check that the workflow file exists on the default branch of the hub repo, and that you can see the repo.`
-  }
-  if (res.status === 403) {
-    return `${fallback} (403): ${msg || 'forbidden'}. Most often: the App needs actions:write, or you're not a collaborator on the hub repo with write access.`
-  }
-  return `${fallback}: ${msg || `HTTP ${res.status}`}`
+// The toast for a failed dispatch: frontend/src/lib/dispatch-failure.js, which
+// reads `account` from a refused dispatch below.
+export { explainDispatchFailure }
+
+// A refused dispatch carries who was signed in and whether that account may
+// write to the repository, so the toast can say which of the two causes it is.
+async function withDispatchAccount(token, owner, repo, res) {
+  if (!dispatchRefused(res)) return res
+  const account = await readDispatchAccount((method, path) => ghApi(token, method, path), owner, repo)
+  return { ...res, account }
 }
 
 /**
