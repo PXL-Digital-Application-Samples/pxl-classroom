@@ -40,7 +40,7 @@ jobs:
         # Same fault as sync-starter-code.yml: v1 has no `client-id` input, so
         # this failed with "Input required and not supplied: app-id" before the
         # job could start. Pinned to the SHA every other workflow uses.
-        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           client-id: ${{ secrets.PXL_APP_CLIENT_ID }}
           private-key: ${{ secrets.PXL_APP_PRIVATE_KEY }}
