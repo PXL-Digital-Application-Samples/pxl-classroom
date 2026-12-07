@@ -18,10 +18,10 @@
   "dependencies": {
     "@octokit/auth-oauth-device": "^8.0.5",
     "@octokit/plugin-retry": "^8.1.1",
-    "@octokit/request": "^10.0.16",
+    "@octokit/request": "^10.0.19",
     "@octokit/rest": "^22.0.1",
-    "commander": "^15.0.0",
-    "papaparse": "^5.7.0",
+    "commander": "^15.1.0",
+    "papaparse": "^5.7.1",
     "yaml": "^2.9.1"
   }
 }
