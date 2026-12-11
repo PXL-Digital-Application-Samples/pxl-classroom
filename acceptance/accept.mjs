@@ -633,8 +633,15 @@ async function recordClaim({ assignment, assignmentId, roster, login, githubId, 
     // that no longer counts, which is the student's to correct), only for an
     // acceptance, and only on the Retry's own proof. No address is written:
     // the report shows it missing, which is true.
+    //
+    // A binding NO RECORD CAN STORE is not the student's to correct in that
+    // sense: the hub admitted it, made the repository, and then could not write
+    // the record (`kenan.sönmez@`, 2026-12-10). That is a record lost to our own
+    // check, so the same proof covers it; the binding stays, and is asked again
+    // wherever an address is next required.
     const admittedBefore = env("EARLIER_ADMISSION_AT", "").trim();
-    if (required && !replacing && voice !== "confirm" && admittedBefore && !Number.isNaN(Date.parse(admittedBefore))) {
+    const nothingUsable = !replacing || !emailStorable(replacing.email);
+    if (required && nothingUsable && voice !== "confirm" && admittedBefore && !Number.isNaN(Date.parse(admittedBefore))) {
       log("claim", {
         ok: true,
         note: `no address asked again - the hub admitted @${login} on ${admittedBefore} and their records were lost; none is stored for them`,

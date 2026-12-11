@@ -18,6 +18,7 @@ import { parse as parseYaml } from "yaml";
 
 import { ADMISSION_WINDOW_MS, invitedByApp, judgeEarlierAdmission } from "../lib/earlier-admission.mjs";
 import { INVITED_LABEL, REJECTED_LABEL } from "../lib/acceptance-labels.mjs";
+import { validateAgainst } from "../lib/validate.mjs";
 import { startRepoProbe } from "./fixtures/repo-probe.mjs";
 
 const BOT = "pxl-classroom-provisioner[bot]";
@@ -193,6 +194,24 @@ test("a student who HAS a binding that no longer counts corrects it himself - th
   const res = accept(dir, { EARLIER_ADMISSION_AT: LABELLED });
   assert.equal(res.outcome, "rejected:no-claim", res.log);
   assert.match(res.log, /no longer counts/);
+});
+
+test("a binding NO RECORD CAN STORE is a record lost to our own check, so the proof covers it (kenan.sönmez@, 2026-12-10)", () => {
+  // The hub admitted that binding and made the repository; the acceptance
+  // record refused the address afterwards. Nobody has to press anything:
+  // the nightly's Retry carries this proof. No address is written, and the
+  // binding is left for the next assignment that asks for one.
+  const binding = { schema_version: 1, github_id: ID, github_login: "muhammed", email: "muhammed.ö@student.pxl.be", claimed_at: "2026-09-25T13:34:24Z", assignment_id: AID, claim_verified: false, domain_allowed: true };
+  const dir = makeDir({ claim: binding });
+  const res = accept(dir, { EARLIER_ADMISSION_AT: LABELLED });
+  assert.equal(res.outcome, "accepted", res.log);
+  assert.match(res.log, /no address asked again/);
+  const record = JSON.parse(readFileSync(join(dir, "acceptances", AID, "muhammed.json"), "utf8"));
+  assert.equal(record.claimed_email, undefined);
+  assert.equal(validateAgainst("acceptance", structuredClone(record)).valid, true);
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, "students", "claims", `${ID}.json`), "utf8")), binding, "the binding is left as it was");
+  // Without the proof, he is told what to do, as before.
+  assert.equal(accept(makeDir({ claim: binding })).outcome, "rejected:no-claim");
 });
 
 test("under roster_mode claim the address IS the identity, and the proof does not replace it", () => {
