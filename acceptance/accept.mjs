@@ -48,7 +48,9 @@ import {
   claimPrivateKeys,
   domainAllowed,
   byFirstHolder,
+  emailStorable,
   normalizeEmail,
+  unstorableAddressMessage,
   recordFailedAttempt,
   resolveClaimDomains,
   rosterEntryForEmail,
@@ -411,6 +413,13 @@ async function runClaimGate({ assignment, assignmentId, roster, login, githubId,
     );
   }
 
+  // 5b. An address no acceptance record can store (lib/normalize-email.mjs
+  //     `emailStorable`): refused before anything is created for it. The rule
+  //     is public and asks nothing of the roster, so it is not counted.
+  if (!emailStorable(opened.email)) {
+    await reject(CLAIM_REJECTIONS.FORMAT, unstorableAddressMessage(opened.email));
+  }
+
   // 6. Domain. Absent claim_domains means the deployment default; an explicit
   //    [] means the lecturer opted out.
   const { domains, format } = rules;
@@ -580,12 +589,21 @@ async function recordClaim({ assignment, assignmentId, roster, login, githubId, 
   // An address the ROSTER registers meets the form whatever it looks like, as
   // at the claim gate and in the confirm refusal below: re-asking a student
   // registered as `12345678@` for an address they do not have is a loop.
+  // An address the acceptance record cannot store meets nothing, roster or not:
+  // reused, it is written as `claimed_email` and the record is refused after the
+  // repository exists (lib/normalize-email.mjs `emailStorable`).
   const meetsRules = (b) =>
     bindingMeetsRules(b, rules) ||
-    Boolean(b?.email && domainAllowed(b.email, rules.domains) && rosterEntryForEmail(roster, b.email));
+    Boolean(b?.email && emailStorable(b.email) && domainAllowed(b.email, rules.domains) && rosterEntryForEmail(roster, b.email));
   if (existing?.email && meetsRules(existing) && !correcting) return reuse();
   const replacing = existing?.email ? existing : null;
-  if (replacing && !env("CLAIM_PAYLOAD", "").trim() && !required) return reuse();
+  if (replacing && !env("CLAIM_PAYLOAD", "").trim() && !required) {
+    if (emailStorable(replacing.email)) return reuse();
+    // Not required, and not storable: the acceptance goes ahead without one,
+    // as it would for a student who confirmed nothing. PUBLIC LOG: no address.
+    log("claim", { ok: true, note: `@${login}'s confirmed address cannot be stored - not recorded` });
+    return null;
+  }
   if (replacing) {
     // PUBLIC LOG: no address, and the wording decided by the PUBLIC rules only
     // (domain and form). `meetsRules` also asks the roster, so wording chosen
@@ -627,7 +645,9 @@ async function recordClaim({ assignment, assignmentId, roster, login, githubId, 
       await reject(
         CLAIM_REJECTIONS.NO_CLAIM,
         replacing
-          ? !domainAllowed(replacing.email, rules.domains)
+          ? !emailStorable(replacing.email)
+            ? `${unstorableAddressMessage(replacing.email)} Open the link again and confirm it that way.`
+            : !domainAllowed(replacing.email, rules.domains)
             ? `you confirmed ${replacing.email}, which is not an accepted address here. Open the link again and confirm your ${rules.domains.join(" or ")} address.`
             : `you confirmed ${replacing.email}, which no longer counts - the ${rules.format?.example}@ form is required. Open the link again and confirm the address with your name in it.`
           : say(
@@ -687,6 +707,16 @@ async function recordClaim({ assignment, assignmentId, roster, login, githubId, 
       );
     }
     log("claim", { ok: true, note: `the confirmation names another account - not recorded` });
+    return null;
+  }
+
+  // An address no record can store is refused here, before anything is created
+  // for it, wherever one is required; elsewhere it is simply not recorded. The
+  // page refuses it too (ClaimAddressCard.vue), so this is a stale page or a
+  // hand-made issue. The rule is public, so the refusal is not counted.
+  if (!emailStorable(opened.email)) {
+    if (required) await reject(CLAIM_REJECTIONS.FORMAT, unstorableAddressMessage(opened.email));
+    log("claim", { ok: true, note: "the confirmed address cannot be stored - not recorded" });
     return null;
   }
 

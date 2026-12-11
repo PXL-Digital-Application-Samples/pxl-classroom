@@ -103,7 +103,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import Icon from './Icon.vue'
 import { getUserEmails } from '../lib/api.js'
-import { addressFormatAllowed, domainAllowed, normalizeEmail, resolveAddressFormat, resolveClaimDomains } from '../lib/claim.js'
+import { addressFormatAllowed, domainAllowed, emailStorable, normalizeEmail, resolveAddressFormat, resolveClaimDomains, unstorableAddressMessage } from '../lib/claim.js'
 import { CLAIM_ADDRESS_FORMAT, CLAIM_DOMAINS, INSTITUTION, INSTITUTION_SHORT } from '../lib/deployment.js'
 
 const props = defineProps({
@@ -153,8 +153,10 @@ const placeholder = computed(() =>
 // refuses by (lib/claim.mjs), applied before anything is sealed.
 const format = computed(() => resolveAddressFormat(props.assignment, CLAIM_ADDRESS_FORMAT))
 
+// A verified address the hub could not store is never offered: picked, it
+// would be refused at the hub. The student types the plain spelling instead.
 const matching = computed(() =>
-  addresses.value.filter((a) => domainAllowed(a, domains.value) && addressFormatAllowed(a, format.value)),
+  addresses.value.filter((a) => emailStorable(a) && domainAllowed(a, domains.value) && addressFormatAllowed(a, format.value)),
 )
 
 // Verified addresses in the right domain that FAIL the form: a student whose
@@ -175,6 +177,9 @@ const typedProblem = computed(() => {
   if (!raw) return ''
   const email = normalizeEmail(raw)
   if (!email) return 'That does not look like an email address.'
+  // Before the domain: `kenan.sönmez@student.pxl.be` is in the right domain, and
+  // the hub refuses it for what this says (lib/normalize-email.mjs).
+  if (!emailStorable(email)) return unstorableAddressMessage()
   if (!domainAllowed(email, domains.value)) {
     return `This assignment only accepts ${domainPhrase.value}.`
   }

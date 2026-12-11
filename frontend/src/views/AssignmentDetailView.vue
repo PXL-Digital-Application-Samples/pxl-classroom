@@ -1526,6 +1526,8 @@ import {
   claimPath,
   buildClaimRecord,
   normalizeEmail,
+  emailStorable,
+  unstorableAddressMessage,
   addressFormatAllowed,
   resolveAddressFormat,
   domainAllowed,
@@ -2916,6 +2918,12 @@ async function saveInlineClaim(student) {
   const email = normalizeEmail(emailCandidate)
   if (!email || !email.includes('@')) {
     toast.error('Please enter a valid email address')
+    return
+  }
+  // What the student's own page and the hub refuse, refused here too: stored,
+  // it is copied into the student's next acceptance record, which refuses it.
+  if (!emailStorable(email)) {
+    toast.error(unstorableAddressMessage(email))
     return
   }
   const token = getToken()
