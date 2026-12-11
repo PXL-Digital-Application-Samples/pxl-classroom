@@ -636,7 +636,7 @@ import { claimRequired } from '../../../lib/roster-mode.mjs'
 import { brokerRepoName } from '../../../lib/broker-repo.mjs'
 import { maxTeamSize as teamMaxSize } from '../../../lib/group-config.mjs'
 import { sameLogin } from '../../../lib/github-login.mjs'
-import { repositoryNameFor } from '../../../lib/repo-name.mjs'
+import { repositoryNameFor, repositoryNameProblem, slugifyTeamName } from '../../../lib/repo-name.mjs'
 import { teamNameProblem } from '../../../lib/public-text.mjs'
 import { personPushed } from '../../../lib/untouched-repo.mjs'
 import { commitDateOf } from '../../../lib/observation.mjs'
@@ -745,14 +745,9 @@ function isMyTeam(team) {
 const maxTeamSize = computed(() => teamMaxSize(props.assignment?.group_config))
 const allowTeamCreation = computed(() => props.assignment.group_config?.allow_team_creation !== false)
 
-const computedSlug = computed(() => {
-  if (!newTeamName.value) return ''
-  return newTeamName.value
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-})
+// The hub's own slug (lib/repo-name.mjs), so the page and the hub cannot make
+// two different teams of one name.
+const computedSlug = computed(() => slugifyTeamName(newTeamName.value))
 
 const slugListed = computed(() => {
   if (!computedSlug.value) return false
@@ -789,7 +784,20 @@ const slugConflict = computed(() => slugListed.value || slugTaken.value || !!slu
 // The name is published on this page for everyone holding the invitation
 // (lib/public-text.mjs): an address in it failed the site's deploy for every
 // organization (review 2026-10-14).
-const newTeamNameProblem = computed(() => teamNameProblem(newTeamName.value))
+//
+// And it has to make a repository GitHub accepts, which the hub refuses
+// otherwise: a name of only letters such as é or emoji makes no slug at all,
+// and a long one a repository name over GitHub's limit (lib/repo-name.mjs).
+const newTeamNameProblem = computed(() => {
+  const name = newTeamName.value
+  const published = teamNameProblem(name)
+  if (published) return published
+  if (!name.trim()) return null
+  const slug = computedSlug.value
+  if (!slug) return 'Use some plain letters or digits in the name: the repository name is made from them.'
+  if (repositoryNameProblem(teamRepoName(slug))) return 'That name is too long for a repository name. Choose a shorter one.'
+  return null
+})
 
 const filteredTeams = computed(() => {
   const q = teamSearchQuery.value.toLowerCase().trim()

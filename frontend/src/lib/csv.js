@@ -38,4 +38,4 @@ export function csvToRoster(csvText) {
 // have, so every one of them mapped to the key `undefined`: fifty students
 // collapsed into one diff row, and the import that followed would have silently
 // removed forty-nine of them.
-export { diffRosters, rosterKey, describeRosterEntry } from '../../../lib/roster-entries.mjs'
+export { diffRosters, rosterKey, describeRosterEntry, rosterSchemaErrors } from '../../../lib/roster-entries.mjs'

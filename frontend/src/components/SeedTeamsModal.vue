@@ -197,6 +197,7 @@ import { config } from '../lib/config.js'
 import { claimedLogins } from '../lib/claim-bindings.js'
 import { ROSTER_PATH } from '../lib/roster.js'
 import { toast } from '../lib/toast.js'
+import { validateAgainst } from '../lib/validate.js'
 import HelpButton from './HelpButton.vue'
 import { planSeed, teamsFromRoster, seedCommitMessage, seedSignature, SEED_SKIP_REASONS } from '../../../lib/seed-teams.mjs'
 import { rosterGatesAcceptance } from '../../../lib/roster-mode.mjs'
@@ -446,6 +447,17 @@ async function apply() {
       plan.value = fresh
       replanned.value = true
       return
+    }
+    // Every team file against its schema before anything is written: these
+    // were committed unchecked (audit 2026-12-11). The planner refuses what it
+    // knows a file cannot hold; this is what it does not know.
+    for (const change of fresh.changes) {
+      if (change.content === null) continue
+      const { valid, errors } = await validateAgainst('team', JSON.parse(change.content))
+      if (!valid) {
+        applyError.value = `Nothing was copied: the team file ${change.path.split('/').pop()} would not be valid (${errors.slice(0, 2).map((e) => `${e.instancePath || 'the file'} ${e.message}`).join('; ')}).`
+        return
+      }
     }
 
     const res = await commitFiles(

@@ -844,7 +844,8 @@
 <script setup>
 import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue'
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml'
-import { csvToRoster, diffRosters, rosterKey, describeRosterEntry } from '../lib/csv.js'
+import { csvToRoster, diffRosters, rosterKey, describeRosterEntry, rosterSchemaErrors } from '../lib/csv.js'
+import { rosterFieldProblem } from '../../../lib/roster-csv.mjs'
 import { validateAgainst } from '../lib/validate.js'
 import { ROSTER_PATH } from '../lib/roster.js'
 import { readRoster } from '../lib/roster-read.js'
@@ -1131,7 +1132,7 @@ async function applyGroupToSelected(value = undefined) {
   try {
     const { valid, errors } = await validateAgainst('roster', updatedDoc)
     if (!valid) {
-      toast.error(`Roster would be invalid: ${errors.map((e) => e.message).join(', ')}`)
+      toast.error(`Roster would be invalid: ${rosterSchemaErrors(errors, updatedDoc)}`)
       return
     }
     const token = getToken()
@@ -1247,6 +1248,14 @@ async function submitQuickAddStudent() {
       'Add an email address, a GitHub account or a student number, so this student can be found again.'
     return
   }
+  // What each field can hold where it ends up (lib/roster-csv.mjs), in words.
+  const fieldProblem = [['student_number', num], ['email', email], ['github_login', login]]
+    .map(([field, value]) => rosterFieldProblem(field, value))
+    .find(Boolean)
+  if (fieldProblem) {
+    quickAddError.value = fieldProblem
+    return
+  }
 
   const currentStudents = [...(existingRoster.value?.students || [])]
 
@@ -1301,7 +1310,7 @@ async function submitQuickAddStudent() {
   // Validate before commit
   const { valid, errors } = await validateAgainst('roster', updatedDoc)
   if (!valid) {
-    quickAddError.value = errors.map((e) => e.message).join(', ')
+    quickAddError.value = rosterSchemaErrors(errors, updatedDoc)
     return
   }
 
@@ -1462,7 +1471,7 @@ async function fillFromReports() {
     const updatedDoc = applyHarvest(existingRoster.value, fillable)
     const { valid, errors } = await validateAgainst('roster', updatedDoc)
     if (!valid) {
-      toast.error(`Roster would be invalid: ${errors.map((e) => e.message).join(', ')}`)
+      toast.error(`Roster would be invalid: ${rosterSchemaErrors(errors, updatedDoc)}`)
       return
     }
 
@@ -1689,6 +1698,15 @@ function reportCohortRename(failed, plan) {
 
 async function saveStudentDetails(values) {
   const key = rosterKey(editingStudent.value)
+  // What each field can hold where it ends up (lib/roster-csv.mjs), in words.
+  const typedProblem = Object.entries(values)
+    .map(([field, raw]) => rosterFieldProblem(field, typeof raw === 'string' ? raw.trim() : ''))
+    .find(Boolean)
+  if (typedProblem) {
+    toast.error(typedProblem)
+    return false
+  }
+
   const doc = existingRoster.value
   // The row as it is and as it would be, so the cohort check can compare the
   // identities each carries rather than guess from which fields the form shows.
@@ -1714,7 +1732,7 @@ async function saveStudentDetails(values) {
 
   const { valid, errors } = await validateAgainst('roster', updatedDoc)
   if (!valid) {
-    toast.error(`Roster would be invalid: ${errors.map((e) => e.message).join(', ')}`)
+    toast.error(`Roster would be invalid: ${rosterSchemaErrors(errors, updatedDoc)}`)
     return false
   }
 
@@ -1778,7 +1796,7 @@ async function confirmRemoveStudent(student) {
     const updatedDoc = { ...doc, schema_version: doc?.schema_version || 2, students }
     const { valid, errors } = await validateAgainst('roster', updatedDoc)
     if (!valid) {
-      toast.error(`Roster would be invalid: ${errors.map((e) => e.message).join(', ')}`)
+      toast.error(`Roster would be invalid: ${rosterSchemaErrors(errors, updatedDoc)}`)
       return
     }
     const res = await commitFile(
@@ -1930,6 +1948,11 @@ async function saveCellEdit(student, field, via) {
   // reading of "I don't know how this was triggered" is "do not write".
   if (via !== 'enter' && next && next === cellEdit.suggestion) { cancelCellEdit(); return }
 
+  // What the field can hold where it ends up (lib/roster-csv.mjs), in words,
+  // before the schema's regex. The box stays open on what was typed.
+  const typedProblem = rosterFieldProblem(field, next)
+  if (typedProblem) { toast.error(typedProblem); return }
+
   const doc = existingRoster.value
   // The row on both sides of the edit, for the cohort check below.
   let before = null
@@ -1960,7 +1983,7 @@ async function saveCellEdit(student, field, via) {
   try {
     const { valid, errors } = await validateAgainst('roster', updatedDoc)
     if (!valid) {
-      toast.error(`Roster would be invalid: ${errors.map((e) => e.message).join(', ')}`)
+      toast.error(`Roster would be invalid: ${rosterSchemaErrors(errors, updatedDoc)}`)
       return
     }
     const token = getToken()
@@ -2293,7 +2316,7 @@ async function linkAnyway(row) {
 
   const { valid, errors } = await validateAgainst('roster', plan.nextRoster)
   if (!valid) {
-    toast.error(`Refusing to write an invalid roster: ${errors.map((e) => e.message).join(', ')}`)
+    toast.error(`Refusing to write an invalid roster: ${rosterSchemaErrors(errors, plan.nextRoster)}`)
     return
   }
 
@@ -2592,6 +2615,14 @@ async function commitRoster() {
     // incoming one, so a promoted row keeps its login and its provenance when
     // a CSV names the same student by number. Committing parsedRoster instead
     // would write exactly the document the preview did not describe.
+    // And checked against the schema, like every other roster write: the
+    // parsed CSV was, the document merged from it and the stored roster was
+    // not, and that is the one committed (audit 2026-12-11).
+    const { valid, errors } = await validateAgainst('roster', diff.value.merged)
+    if (!valid) {
+      toast.error(`Nothing was imported: the roster would not be valid (${rosterSchemaErrors(errors, diff.value.merged)}).`)
+      return
+    }
     const yaml = stringifyYaml(diff.value.merged)
     const message = `Update ${ROSTER_PATH} via Admin Panel (+${diff.value.added.length} ~${diff.value.updated.length} -${diff.value.removed.length})`
     const res = await commitFile(token, props.org, controlRepo, ROSTER_PATH, yaml, message)

@@ -679,7 +679,7 @@ template:
   assert.ok(Date.now() - Date.parse(freshRecord.accepted_at) < 60_000, freshRecord.accepted_at);
 });
 
-test("accepted - deriveRepoName `{login}` legacy mis-match (doesn't substitute)", () => {
+test("fail:config - a `{login}` pattern is not substituted, and the name it leaves is refused before anything is saved", () => {
   const yaml = `state: published
 repository_name_pattern: hw-{login}
 template:
@@ -689,10 +689,12 @@ template:
     { ASSIGNMENT_ID: "test-asgn", GITHUB_LOGIN: "charlie", GITHUB_ID: "789" },
     { assignmentYaml: yaml }
   );
-  assert.equal(res.status, 0);
-  assert.equal(res.outputs.outcome, "accepted");
-  // {login} is not recognized by the script, only {github_login}
-  assert.equal(res.outputs.target_repo, "hw-{login}");
+  // {login} is not recognized by the script, only {github_login}, so the name
+  // keeps its braces - which GitHub refuses. It used to be "accepted" and fail
+  // at provisioning, after the record was saved; now nothing is (2026-12-11).
+  assert.equal(res.outputs.outcome, "fail:config", res.stdout);
+  assert.match(res.stdout, /would contain "\{", "\}"/);
+  assert.equal(existsSync(join(res.dir, "acceptances", "test-asgn", "charlie.json")), false);
 });
 
 test("fail:exception - legacy template_owner shape without template.owner", () => {

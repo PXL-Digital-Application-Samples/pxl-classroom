@@ -14,6 +14,7 @@ import { readFile, writeFile, mkdir, readdir, rm } from "node:fs/promises";
 import { appendFile } from "node:fs/promises";
 import { join } from "node:path";
 import { existsSync, readFileSync } from "node:fs";
+import { judgeWrite } from "../lib/record-write-check.mjs";
 import { loadYaml } from "../lib/yaml.mjs";
 import { gh } from "../lib/gh.mjs";
 import { isSubmissionLockName, listRulesets } from "../lib/submission-lock.mjs";
@@ -28,7 +29,7 @@ import { acceptanceWindow, acceptsUntilInForce } from "../lib/acceptance-window.
 import { lockdownRecordPath, lockdownsDir } from "../lib/control-layout.mjs";
 import { readSentinelTimelines } from "../lib/sentinel-timelines.mjs";
 import { repoTouched } from "../lib/untouched-repo.mjs";
-import { repositoryNameFor } from "../lib/repo-name.mjs";
+import { repositoryNameFor, repositoryNameProblem, slugifyTeamName } from "../lib/repo-name.mjs";
 import { sameLogin } from "../lib/github-login.mjs";
 import { renamesPath } from "../lib/login-rename.mjs";
 import { loginFromRepoName } from "../lib/unrecorded-repos.mjs";
@@ -78,6 +79,29 @@ async function fail(category, note) {
   await setOutput("outcome", category);
   await summary(`### Acceptance FAILED: \`${category}\`\n\n${note ?? ""}`);
   process.exit(1);
+}
+
+// EVERY DOCUMENT THIS SCRIPT SAVES IS CHECKED AGAINST ITS SCHEMA FIRST
+// (lib/record-write-check.mjs), before acceptance/reserve.mjs pushes it and
+// before anything is provisioned. A refusal is a defect of ours, never the
+// student's, so it fails red and creates nothing; a file that was invalid
+// before this run is written with a warning.
+async function writeDocument(path, schemaName, doc) {
+  let before = null;
+  try {
+    before = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : null;
+  } catch {
+    before = undefined; // there, and unreadable: not a valid document either
+  }
+  const { refuse, warn } = judgeWrite(schemaName, doc, before);
+  if (refuse) {
+    await fail(
+      "fail:invalid-record",
+      `the ${schemaName} record this acceptance would save does not meet its schema (${refuse}), so nothing was saved or created. This is a defect in PXL Classroom, not something the student did.`,
+    );
+  }
+  if (warn) console.log(`::warning::${path.split(/[\\/]/).slice(-2).join("/")} did not meet the ${schemaName} schema before this run either (${warn}); written as it was`);
+  await writeFile(path, JSON.stringify(doc, null, 2) + "\n");
 }
 
 // An expected outcome: the student is not on the roster, the window has closed,
@@ -341,7 +365,7 @@ async function runClaimGate({ assignment, assignmentId, roster, login, githubId,
       ...(gateAdmitted ? {} : { claimed_through: "claim" }),
     };
     if (existing.github_login !== login || !gateAdmitted) {
-      await writeFile(claimFile, JSON.stringify(refreshed, null, 2) + "\n");
+      await writeDocument(claimFile, "claim", refreshed);
     }
     // domainAllowed is true by construction on this path. Stated rather than
     // left undefined so both gates return the same shape.
@@ -505,7 +529,7 @@ async function runClaimGate({ assignment, assignmentId, roster, login, githubId,
     through: "claim",
   });
   await mkdir(join(dataDir, "students", "claims"), { recursive: true });
-  await writeFile(claimFile, JSON.stringify(record, null, 2) + "\n");
+  await writeDocument(claimFile, "claim", record);
   await clearOnSuccess(opened.email);
 
   log("claim", {
@@ -824,7 +848,7 @@ async function recordClaim({ assignment, assignmentId, roster, login, githubId, 
     through: sameAddress ? (existing.claimed_through ?? null) : voice === "confirm" ? "confirm" : "open",
   });
   await mkdir(join(dataDir, "students", "claims"), { recursive: true });
-  await writeFile(claimFile, JSON.stringify(record, null, 2) + "\n");
+  await writeDocument(claimFile, "claim", record);
 
   log("claim", {
     ok: true,
@@ -1319,6 +1343,22 @@ async function main() {
     log("cap", { ok: true, note: `${currentCount + 1}/${maxAcceptances}` });
   }
 
+  // 4.9 The repository name the pattern makes for this student, asked before
+  //     anything is saved: GitHub refuses one over 100 characters or with a
+  //     character it does not allow, and that refusal came at provisioning.
+  //     The editor refuses such a pattern (lib/assignment-collision.mjs
+  //     `patternProblem`), so this is a pattern saved before it did.
+  if (assignment.assignment_type !== "group") {
+    const own = repositoryNameFor(assignment.repository_name_pattern, { login });
+    const problem = repositoryNameProblem(own);
+    if (problem) {
+      await fail(
+        "fail:config",
+        `the repository name this assignment's pattern makes for @${login} ${problem}. The lecturer has to shorten the repository name pattern.`,
+      );
+    }
+  }
+
   // 5. Group assignment team resolution & checks
   const isGroup = assignment.assignment_type === "group";
   let teamSlug = env("TEAM_SLUG", "");
@@ -1411,7 +1451,7 @@ async function main() {
     // For a member of the renamed team, where no team holds the old slug now,
     // the old slug is that team.
     {
-      const requestedSlug = teamSlug || (teamName ? slugify(teamName) : "");
+      const requestedSlug = teamSlug || (teamName ? slugifyTeamName(teamName) : "");
       const renamedFrom = Array.isArray(oldTeam?.renamed_from) ? oldTeam.renamed_from.map((s) => String(s).toLowerCase()) : [];
       if (
         oldTeam && requestedSlug &&
@@ -1429,7 +1469,7 @@ async function main() {
       // The grouping is the lecturer's. A payload naming a different team is a
       // stale tab or a hand-crafted request, never a legitimate switch - honour
       // the assignment rather than silently redirecting, so the student is told.
-      const requested = teamSlug || slugify(teamName);
+      const requested = teamSlug || slugifyTeamName(teamName);
       if (requested && requested.toLowerCase() !== assignedSlug.toLowerCase()) {
         await reject(
           "rejected:team-not-assigned",
@@ -1461,13 +1501,23 @@ async function main() {
     }
 
     if (!teamSlug && teamName) {
-      teamSlug = slugify(teamName);
+      teamSlug = slugifyTeamName(teamName);
     }
     if (!teamSlug) {
       await reject("rejected:no-team", "team_slug or team_name is required for group assignments");
     }
     if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(teamSlug)) {
       await reject("rejected:invalid-team-slug", `team_slug "${teamSlug}" is not a valid slug`);
+    }
+    // A repository name GitHub refuses fails at provisioning, after this
+    // decision is saved and a place counted. Asked before any team file is
+    // written (lib/repo-name.mjs); the page asks the same of the typed name.
+    const teamRepoProblem = repositoryNameProblem(repositoryNameFor(assignment.repository_name_pattern, { teamSlug, login }));
+    if (teamRepoProblem) {
+      await reject(
+        "rejected:invalid-team-slug",
+        `the repository for team "${teamName || teamSlug}" ${teamRepoProblem}. Choose a shorter team name, or ask your lecturer.`,
+      );
     }
     // Named as soon as it is known, refusals included. acceptance/reserve.mjs
     // asks which team a decision was about to tell whether another run's save
@@ -1574,7 +1624,7 @@ async function main() {
             log("team-vacant", { ok: true, note: `${oldTeam.team_slug} is empty and kept: ${why}` });
           }
         }
-        if (!removed) await writeFile(oldTeamFile, JSON.stringify(oldTeam, null, 2) + "\n");
+        if (!removed) await writeDocument(oldTeamFile, "team", oldTeam);
       }
     }
 
@@ -1652,7 +1702,7 @@ async function main() {
         }
         teamData.members.push(login);
         teamData.vacant = false;
-        await writeFile(teamFile, JSON.stringify(teamData, null, 2) + "\n");
+        await writeDocument(teamFile, "team", teamData);
       }
       teamName = teamData.team_name || teamName || teamSlug;
       // Members, not acceptances, was the wrong question. A lecturer-seeded
@@ -1716,7 +1766,7 @@ async function main() {
         created_by: login,
         ...(joinCode ? { join_code: joinCode } : {}),
       };
-      await writeFile(teamFile, JSON.stringify(newTeam, null, 2) + "\n");
+      await writeDocument(teamFile, "team", newTeam);
       teamName = newTeam.team_name;
       isFirstMember = true;
     }
@@ -1833,7 +1883,7 @@ async function main() {
       ...(runId ? { decided_by_run_id: runId } : {}),
     };
     if (stamped.issue_number !== existing.issue_number || stamped.decided_by_run_id !== existing.decided_by_run_id) {
-      await writeFile(acceptFile, JSON.stringify(stamped, null, 2) + "\n");
+      await writeDocument(acceptFile, "acceptance", stamped);
     }
 
     await setOutput("assignment_id", assignmentId);
@@ -2082,7 +2132,7 @@ async function main() {
         }
       : {}),
   };
-  await writeFile(acceptFile, JSON.stringify(record, null, 2) + "\n");
+  await writeDocument(acceptFile, "acceptance", record);
   log("record", { ok: true, note: `wrote ${acceptFile}` });
 
   // 9. Set outputs
@@ -2150,13 +2200,6 @@ async function isFirstAcceptanceInTeam(dataDir, assignmentId, members, login) {
     if (existsSync(join(acceptDir, `${member}.json`))) return false;
   }
   return true;
-}
-
-function slugify(value) {
-  return String(value || "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
 }
 
 main().catch(async (e) => {

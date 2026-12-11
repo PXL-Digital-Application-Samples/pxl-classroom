@@ -1505,6 +1505,7 @@ import { writeReachesStudentPage } from '../lib/publish.js'
 import { republishStudentPages } from '../lib/student-pages.js'
 import { isAlreadyExists, isNoCommitsBetween, feedbackPrTitle, feedbackPrBody } from '../lib/feedback-pr.js'
 import { validateAgainst } from '../lib/validate.js'
+import { schemaRefusal } from '../lib/schema-check.js'
 // `parseCheckRunScore`, `pickAutogradeCheckRun`, `fetchCheckRunAnnotations` and
 // `findMarkedCommit` were imported here to drive the score reading inline. That
 // orchestration is lib/grade-cohort.mjs now - the workflow needs the same
@@ -2012,6 +2013,12 @@ async function bumpCapacity(delta) {
       newCap = current + delta
       doc.max_acceptances = newCap
     }
+    // Checked against the schema before the write (lib/write-verdict.mjs).
+    const refused = await schemaRefusal('assignment', doc, parseYaml(content))
+    if (refused) {
+      toast.error(`Nothing was changed: the assignment would not be valid (${refused}).`)
+      return
+    }
     const updatedYaml = stringifyYaml(doc)
     const commitMsg = delta == null
       ? `Remove max_acceptances cap for ${props.assignmentId}`
@@ -2322,13 +2329,19 @@ async function executeOpenFeedbackPrs() {
     const record = async (pr) => {
       const recPath = repositoryPath(props.assignmentId, s.github_login)
       const existingContent = await getRepoContent(token, props.org, config.controlRepo, recPath)
-      if (!existingContent) return
+      if (!existingContent) return true
       const recDoc = JSON.parse(existingContent)
       recDoc.feedback_pr_number = pr.number
       recDoc.feedback_pr_url = pr.html_url
+      // Never turn a valid record into one its schema refuses
+      // (lib/write-verdict.mjs); a refused one stays unrecorded and is counted.
+      if (await schemaRefusal('repository-record', recDoc, JSON.parse(existingContent))) {
+        return false
+      }
       changes.push({ path: recPath, content: JSON.stringify(recDoc, null, 2) + '\n' })
       readRecords.push({ path: recPath, text: existingContent })
       recorded.push({ s, pr })
+      return true
     }
 
     try {
@@ -2341,8 +2354,8 @@ async function executeOpenFeedbackPrs() {
       })
 
       if (prRes.ok && prRes.data) {
-        created++
-        await record(prRes.data)
+        if (await record(prRes.data)) created++
+        else failed++
       } else if (isNoCommitsBetween(prRes.status, prRes.data)) {
         pending++
       } else if (isAlreadyExists(prRes.status, prRes.data)) {
@@ -2357,8 +2370,8 @@ async function executeOpenFeedbackPrs() {
         )
         const found = list.ok ? list.data?.[0] : null
         if (found) {
-          adopted++
-          await record(found)
+          if (await record(found)) adopted++
+          else failed++
         } else {
           failed++
         }
@@ -2976,6 +2989,13 @@ async function saveInlineClaim(student) {
       through: 'claim',
     })
 
+    // Checked against its schema before anything on screen changes
+    // (lib/write-verdict.mjs).
+    const refused = await schemaRefusal('claim', claimRecord, prevRecord)
+    if (refused) {
+      toast.error(`Nothing was saved: the address record would not be valid (${refused}).`)
+      return
+    }
     const changes = [
       { path, content: JSON.stringify(claimRecord, null, 2) + '\n' }
     ]
@@ -5279,6 +5299,13 @@ async function syncDashboardAggregate(token) {
     dashboard.assignments[props.assignmentId] = buildDashboardEntry(pseudoAssignment, report.value.students || [])
     dashboard.generated_at = new Date().toISOString()
 
+    // Never turn a valid overview into one its schema refuses
+    // (lib/write-verdict.mjs); the next rebuild writes it whole.
+    const refused = await schemaRefusal('dashboard', dashboard, JSON.parse(existing))
+    if (refused) {
+      console.error('Dashboard sync skipped, it would not be valid:', refused)
+      return
+    }
     const body = JSON.stringify(dashboard, null, 2) + '\n'
     const res = await commitFile(token, props.org, config.controlRepo, path, body, `Live refresh dashboard: ${props.assignmentId}`)
     if (!res.ok) {
@@ -5443,6 +5470,26 @@ async function unlockRepositoryFor(student, { reason }) {
   const [owner, name] = String(verdict.repo).split('/')
   const lockdownRow = lockdownRowFor(actionLockdown.value, student.github_login)
 
+  // The record, built and checked against its schema BEFORE the reopen: a
+  // record refused after it would leave a reopened repository nothing says
+  // was reopened, which the next lock run locks again (lib/write-verdict.mjs).
+  const doc = unlockRecord({
+    assignmentId: props.assignmentId,
+    login: student.github_login,
+    repo: verdict.repo,
+    method: verdict.method,
+    by: getUser()?.login || 'unknown',
+    reason: reason.trim(),
+    snapshotSha: student.preserved_sha ?? lockdownRow?.snapshot_sha ?? null,
+    teamSlug: student.team_slug || null,
+    permission: verdict.permission,
+  })
+  const refused = await schemaRefusal('unlock-record', doc)
+  if (refused) {
+    toast.error(`Nothing was reopened: the record of it would not be valid (${refused}).`)
+    return
+  }
+
   actionUnlocking.value = true
   try {
     const res = await applyUnlock({
@@ -5500,17 +5547,6 @@ async function unlockRepositoryFor(student, { reason }) {
       return
     }
 
-    const doc = unlockRecord({
-      assignmentId: props.assignmentId,
-      login: student.github_login,
-      repo: verdict.repo,
-      method: verdict.method,
-      by: getUser()?.login || 'unknown',
-      reason: reason.trim(),
-      snapshotSha: student.preserved_sha ?? lockdownRow?.snapshot_sha ?? null,
-      teamSlug: student.team_slug || null,
-      permission: verdict.permission,
-    })
     const wrote = await commitFile(
       token, props.org, config.controlRepo,
       unlockRecordPath(props.assignmentId, student.github_login),

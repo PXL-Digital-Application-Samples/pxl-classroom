@@ -3,11 +3,11 @@
 //
 // 2026-12-10, pxl-grpro-wpl1-2627: KenanSonmezPXL typed
 // `kenan.sönmez@student.pxl.be`. The claim gate took it (normalizeEmail is loose
-// on purpose), the repository was created and he was invited, and then the
+// on purpose), the repository was created and the student invited, and then the
 // acceptance record was refused by `schemas/acceptance.schema.json`
-// (`claimed_email`, `format: email`). He had a repository and was on no list,
-// and every nightly Retry reused the bound address and failed the same way. His
-// mailbox is `Kenan.Sonmez@`.
+// (`claimed_email`, `format: email`). The student had a repository and was on no
+// list, and every nightly Retry reused the bound address and failed the same
+// way. The mailbox is `Kenan.Sonmez@`.
 //
 // The pipeline tests run the real acceptance/accept.mjs against a control
 // directory, and the record it writes is validated against the real schema -
@@ -80,7 +80,7 @@ test("a roster CSV row with one is refused by its line, not by a schema error na
   const headers = ["student_number", "full_name", "email"];
   assert.throws(
     () => rowsToRoster([{ student_number: "123", full_name: "Kenan", email: "kenan.sönmez@student.pxl.be" }], headers),
-    /^Error: line 2: kenan\.sönmez@student\.pxl\.be has a letter an email address cannot have here/,
+    /^Error: line 2 \(email\): kenan\.sönmez@student\.pxl\.be has a letter an email address cannot have here/,
   );
   assert.equal(rowsToRoster([{ student_number: "123", full_name: "Kenan", email: "Kenan.Sonmez@student.pxl.be" }], headers).students.length, 1);
 });
@@ -174,7 +174,7 @@ test("NOT REQUIRED: the acceptance goes ahead without the address, and its recor
   assert.equal(storedRecord(dir).claimed_email, undefined);
 });
 
-test("THE CASE: his Retry, under an address that is required, is refused and says what to do; nothing is written", () => {
+test("THE CASE: the student's Retry, under an address that is required, is refused and says what to do; nothing is written", () => {
   const dir = makeDir({ over: { require_claim: true }, binding: badBinding() });
   const before = readFileSync(claimFile(dir), "utf8");
   const res = run(dir, withKey());
@@ -184,14 +184,14 @@ test("THE CASE: his Retry, under an address that is required, is refused and say
   assert.ok(!existsSync(acceptanceFile(dir)));
 });
 
-test("…and under an address that is optional, it goes through without one, so the nightly Retry recovers him", () => {
+test("…and under an address that is optional, it goes through without one, so the nightly Retry recovers the student", () => {
   const dir = makeDir({ binding: badBinding() });
   const res = run(dir, withKey());
   assert.equal(res.outputs.outcome, "accepted", res.stdout);
   assert.equal(storedRecord(dir).claimed_email, undefined);
 });
 
-test("THE REMEDY: he confirms the plain spelling, which replaces the binding, and the Retry then records it", () => {
+test("THE REMEDY: the student confirms the plain spelling, which replaces the binding, and the Retry then records it", () => {
   const dir = makeDir({ over: { require_claim: true }, binding: badBinding() });
   const confirmed = run(dir, withKey({ KIND: "confirm", CLAIM_PAYLOAD: SEALED.good }));
   assert.equal(confirmed.outputs.outcome, "confirmed", confirmed.stdout);

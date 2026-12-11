@@ -399,6 +399,25 @@ test.describe('108 - Rename a team before anyone in it accepts', () => {
     await expect(page.locator('.modal-foot').getByRole('button', { name: 'Create Team' })).toBeDisabled();
   });
 
+  // Audit 2026-12-11: the slug becomes the repository's name, which GitHub
+  // refuses over 100 characters; and a name of no plain letters made no slug,
+  // a grey button with no reason.
+  test('Create Team says why a name makes no slug, or a slug too long for the team file', async ({ page }) => {
+    const commits = await open(page);
+    await page.getByRole('button', { name: /Create Team/i }).first().click();
+    const create = page.locator('.modal-foot').getByRole('button', { name: 'Create Team' });
+    await page.locator('#create-team-name').fill('🚀 ✨');
+    await expect(page.locator('[data-new-slug-problem]')).toContainText('Use some plain letters or digits in the name');
+    await expect(create).toBeDisabled();
+    await page.locator('#create-team-name').fill('word '.repeat(14));
+    await expect(page.locator('[data-new-slug-problem]')).toContainText('longer than 64 characters');
+    await expect(create).toBeDisabled();
+    await page.locator('#create-team-name').fill('Plain Team');
+    await expect(page.locator('[data-new-slug-problem]')).toHaveCount(0);
+    await expect(create).toBeEnabled();
+    expect(commits).toEqual([]);
+  });
+
   test('TA-5 (PG1): a name with an email address is refused in Create Team and in the rename box, and nothing is written', async ({ page }) => {
     // Published on every student page, and one address failed the Pages
     // deploy for every organization (lib/public-text.mjs).

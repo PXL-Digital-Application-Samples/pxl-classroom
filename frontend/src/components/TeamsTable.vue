@@ -528,7 +528,7 @@
 import { ref, computed, nextTick, onMounted, onBeforeUnmount, watch } from 'vue'
 import Icon from './Icon.vue'
 import HelpButton from './HelpButton.vue'
-import { membersWithRecords, planTeamRename, renameBlocker, renameRefusalAt, teamSlug } from '../../../lib/team-rename.mjs'
+import { membersWithRecords, planTeamRename, renameBlocker, renameRefusalAt, teamRepositoryNameProblem, teamSlug } from '../../../lib/team-rename.mjs'
 import { teamNameProblem } from '../../../lib/public-text.mjs'
 import { changedSinceRead, contentsAt as contentsAtCommit, unseedRefusalAt } from '../../../lib/team-write-guard.mjs'
 import { decodeBase64 as decodeBase64Text } from '../../../lib/grade-dispatch.mjs'
@@ -772,10 +772,16 @@ const computedNewSlug = computed(() => teamSlug(newTeamForm.value.name))
 // sends it, and acceptance takes it as the renamed team (review 2026-10-14).
 const newSlugProblem = computed(() => {
   const slug = computedNewSlug.value
-  if (!slug) return ''
+  if (!slug) return newTeamForm.value.name.trim() ? 'Use some plain letters or digits in the name: the team slug is made from them.' : ''
   // Published on every student page (lib/public-text.mjs).
   const unpublishable = teamNameProblem(newTeamForm.value.name)
   if (unpublishable) return unpublishable
+  // What the team file and GitHub hold (team.schema.json, lib/repo-name.mjs):
+  // refused here, or the save fails on a schema error naming a regex.
+  if (newTeamForm.value.name.trim().length > 100) return 'A team name can be at most 100 characters.'
+  if (slug.length > 64) return 'That name makes a team slug longer than 64 characters. Choose a shorter name.'
+  const tooLong = teamRepositoryNameProblem(props.assignment?.repository_name_pattern, slug)
+  if (tooLong) return `The ${tooLong}.`
   const teams = props.teams || []
   if (teams.some((t) => t.team_slug === slug)) return `A team called ${slug} already exists.`
   const was = teams.find((t) => (t.renamed_from || []).includes(slug))
@@ -1087,6 +1093,7 @@ async function saveRename() {
       reservedSlugs: others.flatMap((t) => t.renamed_from || []),
       accepted: (m) => reportSaysAccepted(m) || recorded.includes(m),
       label: memberLabel,
+      pattern: props.assignment?.repository_name_pattern,
     })
     if (!plan.ok) {
       renameError.value = `Not renamed: ${plan.reason}. Nothing was changed.`

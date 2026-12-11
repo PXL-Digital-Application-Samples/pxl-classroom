@@ -1,9 +1,9 @@
 // A lecturer's Retry for a student whose records were lost.
 //
-// 2026-09-25: a student accepted, every gate passed, his address was
-// confirmed, his repository was created - and the push of his records lost a
-// race five times and was dropped, the confirmation with it. He worked on no
-// list for seven weeks. Retry, the remedy the nightly's notice offers, was
+// 2026-09-25: a student accepted, every gate passed, the address was
+// confirmed, the repository was created - and the push of the student's records
+// lost a race five times and was dropped, the confirmation with it. The student
+// worked on no list for seven weeks. Retry, the remedy the nightly's notice offers, was
 // refused `rejected:no-claim`: the assignment asks for a confirmed address and
 // a lecturer's Retry carries none. lib/earlier-admission.mjs lets the hub see
 // what it already decided; acceptance/accept.mjs acts on it in one place.
@@ -41,7 +41,7 @@ const ask = (over = {}) =>
 // The verdict
 // -----------------------------------------------------------------------------
 
-test("the real case: his request marked invited by the App, his repository made for it - admitted, with the time", () => {
+test("the real case: the student's request marked invited by the App, the repository made for it - admitted, with the time", () => {
   assert.deepEqual(ask(), {
     admitted: true, at: LABELLED, issue: 104, why: "the hub admitted this account and created this repository for it",
   });
@@ -168,7 +168,7 @@ test("WITHOUT the proof, a Retry that carries no address is refused, as it alway
   assert.equal(res.outcome, "rejected:no-claim", res.log);
 });
 
-test("WITH the proof, the lost student is admitted and no address is invented for him", () => {
+test("WITH the proof, the lost student is admitted and no address is invented for them", () => {
   const dir = makeDir();
   const res = accept(dir, { EARLIER_ADMISSION_AT: LABELLED });
   assert.equal(res.outcome, "accepted", res.log);
@@ -184,8 +184,8 @@ test("a value that is not a time proves nothing", () => {
   }
 });
 
-test("a student who HAS a binding that no longer counts corrects it himself - the proof does not wave that through", () => {
-  // The number form, where the name form is asked for: his to fix on the
+test("a student who HAS a binding that no longer counts corrects it themselves - the proof does not wave that through", () => {
+  // The number form, where the name form is asked for: the student's to fix on the
   // page. The proof is for a confirmation that was LOST, not one outgrown.
   const dir = makeDir({
     over: { claim_address_format: { pattern: "^[a-z]+\\.[a-z]+@", example: "firstname.lastname" } },
@@ -210,7 +210,7 @@ test("a binding NO RECORD CAN STORE is a record lost to our own check, so the pr
   assert.equal(record.claimed_email, undefined);
   assert.equal(validateAgainst("acceptance", structuredClone(record)).valid, true);
   assert.deepEqual(JSON.parse(readFileSync(join(dir, "students", "claims", `${ID}.json`), "utf8")), binding, "the binding is left as it was");
-  // Without the proof, he is told what to do, as before.
+  // Without the proof, the student is told what to do, as before.
   assert.equal(accept(makeDir({ claim: binding })).outcome, "rejected:no-claim");
 });
 

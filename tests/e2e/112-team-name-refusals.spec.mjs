@@ -12,7 +12,7 @@ import { ORG, STUDENT_1, injectAuth, setupStandardMockRoutes, inviteUrl } from '
 
 const ID = 'grp-names';
 
-async function openCreate(page, { teams = [] } = {}) {
+async function openCreate(page, { teams = [], pattern = `${ID}-{team_slug}` } = {}) {
   await injectAuth(page, STUDENT_1);
   await setupStandardMockRoutes(page, {
     currentUser: STUDENT_1,
@@ -20,7 +20,7 @@ async function openCreate(page, { teams = [] } = {}) {
       [ID]: {
         id: ID, title: 'Team Names Lab', organization: ORG, state: 'published', assignment_type: 'group',
         group_config: { max_team_size: 3, formation_mode: 'self-service', allow_team_creation: true },
-        repository_name_pattern: `${ID}-{team_slug}`, broker_repo: `broker-${ID}`,
+        repository_name_pattern: pattern, broker_repo: `broker-${ID}`,
         opens_at: new Date(Date.now() - 3600_000).toISOString(),
         deadline_at: new Date(Date.now() + 7 * 86400_000).toISOString(),
       },
@@ -78,4 +78,29 @@ test('TS-4: the old name in any case, of a full team the list does not offer, is
   await input.fill('Fresh Pirates');
   await input.press('Enter');
   await expect.poll(() => issues.length, { timeout: 10000 }).toBe(1);
+});
+
+// Audit 2026-12-11: the repository is named from the team's slug, and GitHub
+// refuses one over 100 characters. The hub refused it only at provisioning,
+// after the student's place was counted; and a name of no plain letters made
+// no slug at all, a button that stayed grey with no reason.
+test('a name of no plain letters says why, and nothing is sent', async ({ page }) => {
+  const { issues, input, submit } = await openCreate(page);
+  await input.fill('🚀 ✨');
+  await expect(page.locator('[data-team-name-problem]')).toHaveText(/Use some plain letters or digits in the name/);
+  await expect(submit).toBeDisabled();
+  await input.press('Enter');
+  await page.waitForTimeout(500);
+  expect(issues).toEqual([]);
+});
+
+test('a name too long for the repository GitHub will make is refused on the page', async ({ page }) => {
+  const { issues, input, submit } = await openCreate(page, { pattern: `${'g'.repeat(60)}-{team_slug}` });
+  await input.fill('The Very Long Team Name Of People Who Like Long Names');
+  await expect(page.locator('[data-team-name-problem]')).toHaveText(/too long for a repository name/);
+  await expect(submit).toBeDisabled();
+  await input.fill('Short Name');
+  await expect(page.locator('[data-team-name-problem]')).toHaveCount(0);
+  await expect(submit).toBeEnabled();
+  expect(issues).toEqual([]);
 });

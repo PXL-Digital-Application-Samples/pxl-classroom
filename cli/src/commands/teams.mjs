@@ -11,6 +11,7 @@
 import { createInterface } from "node:readline/promises";
 import { makeOctokit } from "../lib/octokit.mjs";
 import { commitWithRebase } from "../lib/gittree.mjs";
+import { validateAgainst } from "../lib/validate.mjs";
 import { resolveOrg } from "../lib/org.mjs";
 import {
   getAssignment,
@@ -200,6 +201,18 @@ export function registerTeamsCommand(program, context = {}) {
         process.stderr.write(`\nThe teams in ${targetAssignment.id} changed while this waited. Nothing was written; run it again to see the new plan.\n`);
         process.exitCode = 1;
         return;
+      }
+      // Every team file against its schema before anything is written; the
+      // Copy teams dialog does the same (SeedTeamsModal.vue).
+      for (const change of freshPlan.changes) {
+        if (change.content === null) continue;
+        const v = validateAgainst("team", JSON.parse(change.content));
+        if (!v.valid) {
+          const why = (v.errors || []).slice(0, 2).map((e) => `${e.instancePath || "the file"} ${e.message}`).join("; ");
+          process.stderr.write(`\nNothing was written: ${change.path} would not be a valid team file (${why}).\n`);
+          process.exitCode = 1;
+          return;
+        }
       }
       let result;
       try {

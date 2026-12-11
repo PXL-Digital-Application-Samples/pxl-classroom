@@ -160,6 +160,26 @@ test.describe('13 - Workflow Diagnostics, Roster Management & Capacity Bumper', 
     await expect(page.locator('.roster-table')).toContainText('1TIN-C');
   });
 
+  // Audit 2026-12-11: a student number becomes a cohort entry `num:<number>`,
+  // which refuses a space, so the roster took one and every assignment
+  // picking that student failed to save on a raw pattern. Said here, in words,
+  // and nothing is written.
+  test('Scenario 3b (Quick Add refuses what an assignment cannot store): a student number with a space', async ({ page }) => {
+    const contentWrites = [];
+    await injectAuth(page, LECTURER);
+    await setupStandardMockRoutes(page, { currentUser: LECTURER, roster: [], contentWrites });
+    await page.goto(`/dashboard/${ORG}/roster`);
+    await page.getByRole('button', { name: '+ Add student' }).click();
+    const modal = page.locator('.modal.card:has-text("Add Student to Roster")');
+    await modal.getByPlaceholder('e.g. Alice Example').fill('Kenan Example');
+    await modal.getByPlaceholder('e.g. 0123456').fill('012 3499');
+    await modal.getByRole('button', { name: 'Add Student' }).click();
+    await expect(modal.locator('.validation-errors')).toContainText('A student number can hold only letters, digits');
+    // (An address with an ö is stopped by the browser's own email field before
+    // this check; tests/stored-field-rules.test.mjs covers the check itself.)
+    expect(contentWrites.filter((w) => w.path === 'students/roster.yml')).toEqual([]);
+  });
+
   test('Scenario 4 (Template Pre-Flight Live Validator): Evaluates template repository existence and template flags in real-time', async ({ page }) => {
     await injectAuth(page, LECTURER);
     await setupStandardMockRoutes(page, {

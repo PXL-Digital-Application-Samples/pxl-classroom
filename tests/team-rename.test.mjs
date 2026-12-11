@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
 import { planTeamRename, renameBlocker, teamSlug } from "../lib/team-rename.mjs";
+import { slugifyTeamName } from "../lib/repo-name.mjs";
 import { validateAgainst } from "../lib/validate.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -19,16 +20,16 @@ const team = {
   seeded_from: { source: "assignment", assignment_id: "groepsindeling", seeded_at: "2026-10-12T09:00:00Z" },
 };
 
-test("the slug is the rule acceptance applies to a typed name - read from accept.mjs, not copied", () => {
+test("the slug is the rule acceptance applies to a typed name - one function, imported by accept.mjs", () => {
+  // It was a copy in accept.mjs, which this test read out and compared; since
+  // 2026-12-11 the hub, the student page and this module share
+  // `slugifyTeamName` (lib/repo-name.mjs).
+  assert.equal(teamSlug, slugifyTeamName);
   const accept = readFileSync(join(root, "acceptance", "accept.mjs"), "utf8");
-  const start = accept.indexOf("function slugify(value)");
-  assert.ok(start > 0, "accept.mjs's slugify was renamed; this guard would compare nothing");
-  // To the end of the function: the first line that closes a top-level block.
-  const body = accept.slice(start, accept.indexOf("\n}\n", start) + 2);
-  assert.ok(body.includes(".toLowerCase()") && body.trim().endsWith("}"), body);
-  const acceptSlugify = new Function(`${body}; return slugify;`)();
-  for (const name of ["3TINA_Krusty Krabs", "  Team -- A!! ", "Ñandú 3B", "already-a-slug"]) {
-    assert.equal(teamSlug(name), acceptSlugify(name), name);
+  assert.match(accept, /import \{[^}]*\bslugifyTeamName\b[^}]*\} from "\.\.\/lib\/repo-name\.mjs"/);
+  assert.doesNotMatch(accept, /function slugify/);
+  for (const [name, slug] of [["3TINA_Krusty Krabs", "3tina-krusty-krabs"], ["  Team -- A!! ", "team-a"], ["Ñandú 3B", "and-3b"], ["already-a-slug", "already-a-slug"]]) {
+    assert.equal(teamSlug(name), slug, name);
   }
 });
 

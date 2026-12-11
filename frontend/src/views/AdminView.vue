@@ -1696,6 +1696,7 @@ import { syncRefusal } from '../lib/starter-sync.js'
 import { blankStarterName, blankStarterFailure } from '../lib/blank-starter.js'
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml'
 import { validateAgainst } from '../lib/validate.js'
+import { schemaRefusal } from '../lib/schema-check.js'
 import { publishedSaveWorkflow, saveReopens, stillLockedCount, stillLockedMessage, writeReachesStudentPage } from '../lib/publish.js'
 import { contentsText } from '../../../lib/contents-text.mjs'
 import { republishStudentPages } from '../lib/student-pages.js'
@@ -5466,6 +5467,12 @@ async function syncDashboardState(doc) {
     if (JSON.stringify(patched) === JSON.stringify(entry)) return
 
     dashboard.assignments[doc.id] = patched
+    // Never turn a valid overview into one its schema refuses
+    // (lib/write-verdict.mjs); the rebuild corrects it instead.
+    if (await schemaRefusal('dashboard', dashboard, JSON.parse(existing))) {
+      toast.info(`Saved. The assignments overview may still show the old state until it is regenerated.`)
+      return
+    }
     const res = await commitFile(
       token,
       props.org,
@@ -5764,6 +5771,12 @@ async function setState(newState) {
     const token = getToken()
     const path = assignmentPath(form.value.id)
     const doc = buildDoc(newState)
+    // Checked like Save checks (lib/write-verdict.mjs): this write had none.
+    const refused = await schemaRefusal('assignment', doc)
+    if (refused) {
+      toast.error(`Nothing was changed: the assignment would not be valid (${refused}). Open it, correct the field and save first.`)
+      return
+    }
     const yaml = stringifyYaml(doc)
     const res = await commitFile(token, props.org, config.controlRepo, path, yaml, `Set ${form.value.id} state to ${newState}`)
     if (res.ok) {
