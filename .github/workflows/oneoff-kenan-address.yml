@@ -1,0 +1,58 @@
+name: One-off - set one student's confirmed address
+
+# ONE-OFF, deleted in the commit after its run (scripts/oneoff-kenan-address.mjs).
+# Every value is fixed in the script; there are no inputs.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  set-address:
+    environment: provisioning
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      # A person dispatches this, never a credential.
+      - name: Reject automated dispatch
+        if: github.event_name == 'workflow_dispatch' && endsWith(github.actor, '[bot]')
+        run: |
+          echo "::error::This workflow is dispatched by a person, not a credential."
+          exit 1
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+      - run: npm ci --omit=dev
+
+      - uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        id: token
+        with:
+          client-id: ${{ secrets.PXL_APP_CLIENT_ID }}
+          private-key: ${{ secrets.PXL_APP_PRIVATE_KEY }}
+          owner: pxl-grpro-wpl1-2627
+          repositories: pxl-classroom-control
+          permission-contents: write
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: pxl-grpro-wpl1-2627/pxl-classroom-control
+          token: ${{ steps.token.outputs.token }}
+          path: control
+
+      - name: Set the address
+        env:
+          DATA_DIR: control
+        run: node scripts/oneoff-kenan-address.mjs
+
+      - name: Commit + push to control repo
+        run: |
+          set -e
+          git -C control config user.name "pxl-classroom[bot]"
+          git -C control config user.email "pxl-classroom[bot]@users.noreply.github.com"
+          git -C control add -A
+          if git -C control diff --cached --quiet; then exit 0; fi
+          git -C control commit -m "Override confirmed email for @KenanSonmezPXL"
+          scripts/git-push-with-retry.sh control
