@@ -21,7 +21,7 @@
     "@octokit/request": "^10.0.16",
     "@octokit/rest": "^22.0.1",
     "commander": "^15.0.0",
-    "papaparse": "^5.7.0",
+    "papaparse": "^5.7.1",
     "yaml": "^2.9.1"
   }
 }
