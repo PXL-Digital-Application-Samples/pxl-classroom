@@ -11,9 +11,9 @@ Rules only, a line or two each. What the system is: [ARCHITECTURE.md](ARCHITECTU
 - **`beta` is the other exception: the SPA's channel in production** (ARCHITECTURE.md §10.8, ADMIN.md §9), off unless the repository variable `BETA_CHANNEL` is `on`, merged into `main` and deleted after. Same data: nothing written there is a test. Its code never runs in a job holding a credential, its `schemas/` equal `main`'s, its links point at production. No CI: lint and test locally before pushing.
 - **End commit messages with the standard `Co-Authored-By` trailer, and its address is an identity claim**: GitHub resolves it by email, so a vendor's noreply address or an `@users.noreply.github.com` one, never a plausible mailbox at a real domain.
 - **A commit pushed to someone else's pull request becomes a `Co-authored-by` trailer when it is squash-merged**, so anything pushed to a Dependabot branch is authored with a `@users.noreply.github.com` address (`git -c user.email=...`, ADMIN.md §8).
-- **Push with `$env:GITHUB_TOKEN=""; git push origin main`** (PowerShell): a dummy token in the environment otherwise fails the auth.
+- **A `GITHUB_TOKEN` in the environment wins over the saved login, so a push fails if it holds a dummy token**: empty it for the push (`$env:GITHUB_TOKEN=""; git push origin main` in PowerShell).
 - **Read CI after every push.** CI runs on Linux; a green run on Windows, whose filesystem ignores case, is not it.
-- **No backticks in a double-quoted `git commit -m`**: the shell eats them and `main` cannot be force-pushed. Single quotes for any `-m` with a backtick, `$` or `!`.
+- **Write the commit message to a file and commit with `git commit -F <file>`**: in a double-quoted `-m` the shell eats backticks, `$` and `!`, and `main` cannot be force-pushed to repair the message.
 - **A commit subject is an input to the release, and `.husky/commit-msg` enforces it.** The allowed types are read out of `.releaserc.json`, never listed twice.
 - **A feature gets its own `feat:` commit, with a scope, and never rides inside a batch.** A removal is a commit of its own; a batch of fixes may be one `fix:`; a corrected message is a `fix:`.
 - **A `#<number>` anywhere in a commit message is this repository's issue to the release notes.** Write `pull request 9` or `owner/repo#9`.
