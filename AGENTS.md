@@ -20,7 +20,6 @@ Rules only, a line or two each. What the system is: [ARCHITECTURE.md](ARCHITECTU
 
 ## Working style
 
-- Don't ask for command approval: permissions bypass is in `.claude/settings.local.json`.
 - **A scripted transform must be verified by something that does not share its logic.**
 
 ## Linting
