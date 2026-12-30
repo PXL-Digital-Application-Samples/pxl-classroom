@@ -18,21 +18,36 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
-import { AUTO_RETRY_DAYS, AUTO_RETRY_MAX, autoRetryable, copiedFrom, emptyLeftover, heldElsewhere, generatedFrom, lastPageFromLink, loginFromRepoName, parseUnrecordedLines, splitByOpening, unrecordedCandidates, unrecordedNoticeLine } from "../lib/unrecorded-repos.mjs";
+import { AUTO_RETRY_DAYS, AUTO_RETRY_MAX, autoRetryable, copiedFrom, emptyLeftover, heldElsewhere, generatedFrom, lastPageFromLink, loginFromRepoName, noAccountByName, parseUnrecordedLines, splitByOpening, unrecordedCandidates, unrecordedNoticeLine } from "../lib/unrecorded-repos.mjs";
 
 test("a notice line and its reading are one pair: every finding round-trips", () => {
   const findings = [
     { repo: "2526-sysex-ek2-test2-tomcoolpxl", login: "tomcoolpxl", assignment_id: "2526-sysex-ek2-test2" },
     { repo: "lab-x", login: null, assignment_id: "lab" },
+    { repo: "portfolio-GurjantSinghPXL", login: "GurjantSinghPXL", assignment_id: "portfolio", no_account: true },
+    // A team-shaped line names nobody, so it carries no account to be missing.
+    { repo: "lab-y", login: null, assignment_id: "lab", no_account: true },
   ];
   const details = `Intro.\n\n${findings.map(unrecordedNoticeLine).join("\n")}\n\nAdvice.`;
   assert.deepEqual(parseUnrecordedLines(details), [
-    { repo: "2526-sysex-ek2-test2-tomcoolpxl", login: "tomcoolpxl", assignmentId: "2526-sysex-ek2-test2" },
-    { repo: "lab-x", login: null, assignmentId: "lab" },
+    { repo: "2526-sysex-ek2-test2-tomcoolpxl", login: "tomcoolpxl", assignmentId: "2526-sysex-ek2-test2", noAccount: false },
+    { repo: "lab-x", login: null, assignmentId: "lab", noAccount: false },
+    { repo: "portfolio-GurjantSinghPXL", login: "GurjantSinghPXL", assignmentId: "portfolio", noAccount: true },
+    { repo: "lab-y", login: null, assignmentId: "lab", noAccount: false },
   ]);
   assert.deepEqual(parseUnrecordedLines("No list here."), []);
   // The notice as it was posted on 2026-10-08, before this pair existed.
   assert.equal(parseUnrecordedLines("- `2526-sysex-ek2-test2-tomcoolpxl` - student `tomcoolpxl` (assignment `2526-sysex-ek2-test2`)")[0].login, "tomcoolpxl");
+  // And as posted on 2026-12-30, before a line could say no account holds its login.
+  assert.equal(parseUnrecordedLines("- `portfolio-GurjantSinghPXL` - student `GurjantSinghPXL` (assignment `portfolio`)")[0].noAccount, false);
+});
+
+test("noAccountByName: only GitHub's 404 says nobody holds the name", () => {
+  assert.equal(noAccountByName({ ok: false, status: 404 }), true);
+  assert.equal(noAccountByName({ ok: true, status: 200, data: { id: 1 } }), false);
+  for (const status of [401, 403, 429, 500, 502, 0]) assert.equal(noAccountByName({ ok: false, status }), false, `HTTP ${status} is not evidence`);
+  assert.equal(noAccountByName(null), false);
+  assert.equal(noAccountByName(undefined), false);
 });
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -97,8 +112,14 @@ test("loginFromRepoName reads the login out of the ordinary pattern, and nothing
 
 const OPENS = "2026-09-01T08:00:00Z";
 
-function controlDir({ fullHistory = false, recordFullHistory = false, opensAt = null, ownAttempts = {}, repoRecords = {} } = {}) {
+function controlDir({ fullHistory = false, recordFullHistory = false, opensAt = null, ownAttempts = {}, repoRecords = {}, idRecords = {} } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "pxl-unrecorded-"));
+  // `idRecords`: login -> github_id of an acceptance record for ANOTHER
+  // assignment, which is how the organization knows a renamed student's old name.
+  for (const [login, id] of Object.entries(idRecords)) {
+    mkdirSync(join(dir, "acceptances", "earlier"), { recursive: true });
+    writeFileSync(join(dir, "acceptances", "earlier", `${login}.json`), JSON.stringify({ schema_version: 1, assignment_id: "earlier", github_login: login, github_id: id, status: "provisioned" }));
+  }
   // `ownAttempts`: login -> accepted_at of that student's own acceptance
   // record for `lab`, as a failed attempt leaves it.
   for (const [login, at] of Object.entries(ownAttempts)) {
@@ -130,7 +151,10 @@ function controlDir({ fullHistory = false, recordFullHistory = false, opensAt = 
 const GENERATED = { sha: "gen", parents: [], committer: { login: "web-flow" }, author: { login: "pxl-classroom-provisioner[bot]" }, commit: { verification: { verified: true } } };
 const PUSHED = { sha: "work", parents: [{ sha: "gen" }], committer: { login: "web-flow" }, author: { login: "a-student" }, commit: { verification: { verified: false } } };
 
-async function run({ listStatus = 200, repos, fullHistory = false, recordFullHistory = false, opensAt = null, ownAttempts = {}, repoRecords = {} } = {}) {
+async function run({ listStatus = 200, repos, fullHistory = false, recordFullHistory = false, opensAt = null, ownAttempts = {}, repoRecords = {}, idRecords = {}, userStatus = {} } = {}) {
+  // Every login asked by name, and what GitHub answers: an account, unless
+  // `userStatus` says otherwise.
+  const askedUsers = [];
   const list = repos ?? [
     { name: "lab-ann", from: "Org/starter" },
     { name: "lab-TimoHubner444", from: "Org/starter" },
@@ -144,6 +168,13 @@ async function run({ listStatus = 200, repos, fullHistory = false, recordFullHis
     };
     const [url, query = ""] = req.url.split("?");
     // 403, not a 5xx: a 5xx is retried with backoff, which only slows the test.
+    const user = url.match(/^\/users\/([^/]+)$/);
+    if (user) {
+      const login = decodeURIComponent(user[1]);
+      askedUsers.push(login);
+      const status = userStatus[login] ?? 200;
+      return status === 200 ? send(200, { login, id: 5 }) : send(status, { message: "Not Found" });
+    }
     if (url === "/orgs/Org/repos") return listStatus === 200 ? send(200, list.map((r) => ({ name: r.name, ...(r.created ? { created_at: r.created } : {}) }))) : send(listStatus, { message: "no" });
     // Who can open it, who is invited, and what is in it: asked of a
     // team-shaped finding only (`emptyLeftover`).
@@ -176,7 +207,7 @@ async function run({ listStatus = 200, repos, fullHistory = false, recordFullHis
     return send(404, { message: "not stubbed: " + url });
   });
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
-  const dir = controlDir({ fullHistory, recordFullHistory, opensAt, ownAttempts, repoRecords });
+  const dir = controlDir({ fullHistory, recordFullHistory, opensAt, ownAttempts, repoRecords, idRecords });
   const out = join(dir, "out.env");
   try {
     return await new Promise((resolve, reject) => {
@@ -187,7 +218,7 @@ async function run({ listStatus = 200, repos, fullHistory = false, recordFullHis
       child.stdout.on("data", (d) => (log += d));
       child.stderr.on("data", (d) => (log += d));
       child.on("error", reject);
-      child.on("close", (status) => resolve({ status, log, outputs: existsSync(out) ? readFileSync(out, "utf8") : "" }));
+      child.on("close", (status) => resolve({ status, log, askedUsers, outputs: existsSync(out) ? readFileSync(out, "utf8") : "" }));
     });
   } finally {
     await new Promise((r) => server.close(r));
@@ -243,6 +274,49 @@ test("a student whose record names another repository is reported, never pressed
   assert.match(res.log, /Not pressed for TimoHubner444 on lab: their record already names lab-TimoOld/);
   // The line the Organization page reads is unchanged.
   assert.deepEqual(parseUnrecordedLines(res.outputs.match(/details<<(\w+)\n([\s\S]*?)\n\1/)[2]).map((l) => l.login), ["TimoHubner444"]);
+});
+
+// 2026-12-30, PXL-Digital-SNE-Werkplekleren: `portfolio-GurjantSinghPXL` was
+// reported every night with "Retry beside each one adds the student", and Retry
+// stopped at "No GitHub account named GurjantSinghPXL".
+const detailsOf = (res) => res.outputs.match(/details<<(\w+)\n([\s\S]*?)\n\1/)[2];
+
+test("a login no account holds and no record knows: marked, never pressed, and the notice says what to do", async () => {
+  const res = await run({
+    ownAttempts: { TimoHubner444: new Date(Date.now() - 3600_000).toISOString() },
+    userStatus: { TimoHubner444: 404 },
+  });
+  assert.equal(res.status, 0, res.log);
+  assert.match(res.outputs, /^count=1$/m, "still reported: the repository has no record");
+  assert.match(res.outputs, /^retry=\[\]$/m, "a Retry for a name nobody holds is a red run every night");
+  assert.doesNotMatch(res.outputs, /has pressed \*\*Retry\*\* itself/);
+  assert.deepEqual(parseUnrecordedLines(detailsOf(res)).map((l) => [l.login, l.noAccount]), [["TimoHubner444", true]]);
+  assert.match(detailsOf(res), /`TimoHubner444`: no GitHub account has that name now, and no record says which account it was, so \*\*Retry\*\* cannot add them/);
+  assert.match(res.log, /lab-TimoHubner444 \(TimoHubner444, no GitHub account has this name\)/);
+});
+
+test("a login a record gives an account for is never asked by name: Retry finds a renamed student by id", async () => {
+  const res = await run({ idRecords: { TimoHubner444: 77 }, userStatus: { TimoHubner444: 404 } });
+  assert.equal(res.status, 0, res.log);
+  assert.deepEqual(res.askedUsers, []);
+  assert.deepEqual(parseUnrecordedLines(detailsOf(res)).map((l) => [l.login, l.noAccount]), [["TimoHubner444", false]]);
+  assert.doesNotMatch(detailsOf(res), /no GitHub account has/);
+});
+
+test("a name lookup that did not answer marks nothing, and the line keeps its Retry", async () => {
+  const res = await run({ userStatus: { TimoHubner444: 403 } });
+  assert.equal(res.status, 0, res.log);
+  assert.deepEqual(res.askedUsers, ["TimoHubner444"]);
+  assert.deepEqual(parseUnrecordedLines(detailsOf(res)).map((l) => [l.login, l.noAccount]), [["TimoHubner444", false]]);
+  assert.doesNotMatch(detailsOf(res), /no GitHub account has/);
+});
+
+test("autoRetryable: never a login no account holds", () => {
+  const now = new Date("2026-12-30T12:00:00Z");
+  const attempt = () => ({ github_login: "ann", accepted_at: "2026-12-30T10:00:00Z" });
+  const f = { repo: "lab-ann", login: "ann", assignment_id: "lab" };
+  assert.equal(autoRetryable([f], attempt, now).length, 1);
+  assert.deepEqual(autoRetryable([{ ...f, no_account: true }], attempt, now), []);
 });
 
 test("heldElsewhere: only a record of the same student naming a different repository", () => {

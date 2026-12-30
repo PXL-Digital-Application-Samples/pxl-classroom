@@ -12,12 +12,9 @@
 // Env: DATA_DIR, ASSIGNMENT_ID, GITHUB_LOGIN, GITHUB_TOKEN, GITHUB_OUTPUT
 // Outputs: id, login
 
-import { appendFileSync, readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
-import { acceptancesDir } from "../lib/control-layout.mjs";
+import { appendFileSync } from "node:fs";
 import { gh } from "../lib/gh.mjs";
-import { sameLogin } from "../lib/github-login.mjs";
-import { accountsOnRecord, currentLogin } from "../lib/login-rename.mjs";
+import { accountIdOnRecord, currentLogin } from "../lib/login-rename.mjs";
 
 const dataDir = process.env.DATA_DIR || "control";
 const assignmentId = process.env.ASSIGNMENT_ID || "";
@@ -34,29 +31,9 @@ function stop(message) {
   process.exit(1);
 }
 
-/** This assignment's own record first: it can only be about this row. */
-function idOnRecord() {
-  const dir = join(dataDir, acceptancesDir(assignmentId));
-  let names = [];
-  try {
-    names = readdirSync(dir);
-  } catch {
-    names = [];
-  }
-  const file = names.find((n) => n.endsWith(".json") && sameLogin(n.slice(0, -".json".length), login));
-  if (file) {
-    try {
-      const id = JSON.parse(readFileSync(join(dir, file), "utf8"))?.github_id;
-      if (Number.isInteger(id)) return id;
-    } catch {
-      // Unreadable: the rest of the organization may still say.
-    }
-  }
-  const holders = [...accountsOnRecord(dataDir)].filter(([, held]) => [...held].some((h) => sameLogin(h, login)));
-  return holders.length === 1 ? holders[0][0] : null;
-}
-
-const id = idOnRecord();
+// This assignment's own record first, then the organization's
+// (lib/login-rename.mjs, which the nightly asks too).
+const id = accountIdOnRecord(dataDir, assignmentId, login);
 if (id !== null) {
   const now = await currentLogin(gh, id);
   if (now) give(id, now);

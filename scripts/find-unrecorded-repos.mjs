@@ -26,7 +26,8 @@ import { gh, ghAll } from "../lib/gh.mjs";
 import { loadYaml } from "../lib/yaml.mjs";
 import { ASSIGNMENTS_DIR, acceptancesDir, assignmentIdFromFile, repositoriesDir, teamsDir } from "../lib/control-layout.mjs";
 import { sameLogin } from "../lib/github-login.mjs";
-import { autoRetryable, copiedFrom, heldElsewhere, emptyLeftover, generatedFrom, lastPageFromLink, loginFromRepoName, splitByOpening, unrecordedCandidates, unrecordedNoticeLine } from "../lib/unrecorded-repos.mjs";
+import { autoRetryable, copiedFrom, heldElsewhere, emptyLeftover, generatedFrom, lastPageFromLink, loginFromRepoName, noAccountByName, splitByOpening, unrecordedCandidates, unrecordedNoticeLine } from "../lib/unrecorded-repos.mjs";
+import { accountIdOnRecord } from "../lib/login-rename.mjs";
 import { repoTouched } from "../lib/untouched-repo.mjs";
 import { APP_SLUG } from "../lib/deployment.mjs";
 
@@ -164,13 +165,21 @@ async function main() {
   }
   const skipped = Math.max(0, candidates.length - MAX_CONFIRMED);
 
+  // A LOGIN NO ACCOUNT HOLDS: Retry finds the account by its record first and
+  // by name after, so only a login no record gives an account for is asked by
+  // name, and only a 404 marks it (lib/unrecorded-repos.mjs `noAccountByName`).
+  for (const f of found) {
+    if (!f.login || accountIdOnRecord(dataDir, f.assignment_id, f.login) !== null) continue;
+    if (noAccountByName(await gh("GET", `/users/${encodeURIComponent(f.login)}`))) f.no_account = true;
+  }
+
   console.log(`${org}: ${repos.length} repositories, ${candidates.length} without a record by name made since their assignment opened (${older.length} older), ${found.length} generated from their assignment's template.`);
   if (unconfirmed) console.log(`${unconfirmed} candidate(s) could not be read and are not reported.`);
   if (leftovers.length) {
     console.log(`::notice::${leftovers.length} empty repositor${leftovers.length === 1 ? "y" : "ies"} in ${org} that nobody can open and nobody wrote in - left by a team everybody left. Not reported; safe to delete: ${leftovers.map((l) => l.repo).join(", ")}`);
   }
   if (skipped) console.log(`::warning::${skipped} more candidate(s) in ${org} were not looked at (limit ${MAX_CONFIRMED}).`);
-  for (const f of found) console.log(`  ${f.assignment_id}: ${org}/${f.repo}${f.login ? ` (${f.login})` : ""}`);
+  for (const f of found) console.log(`  ${f.assignment_id}: ${org}/${f.repo}${f.login ? ` (${f.login}${f.no_account ? ", no GitHub account has this name" : ""})` : ""}`);
 
   await setOutput("count", found.length);
   if (found.length === 0) return;
@@ -203,6 +212,12 @@ async function main() {
     ? `\n\n${held.map((h) => `\`${h.login}\` already has \`${h.recorded_repo}\` on record for \`${h.assignment_id}\`, so **Retry** would hand that one back and leave \`${h.repo}\` unrecorded.`).join(" ")} ` +
       `PXL Classroom has not pressed Retry for ${held.length === 1 ? "them" : "these"}: look at both repositories and keep the one with the student's work.`
     : "";
+  // Retry stops at "No GitHub account named" for these (`noAccountByName`).
+  const gone = found.filter((f) => f.no_account);
+  const noAccount = gone.length
+    ? `\n\n${gone.map((f) => `\`${f.login}\``).join(", ")}: no GitHub account has ${gone.length === 1 ? "that name" : "these names"} now, and no record says which account ${gone.length === 1 ? "it was" : "they were"}, ` +
+      `so **Retry** cannot add ${gone.length === 1 ? "them" : "these"} and PXL Classroom has not pressed it. Open the repository: if nothing in it is needed, delete it on GitHub, and the line clears the next night.`
+    : "";
   await setOutput(
     "details",
     `${found.length === 1 ? "A student repository exists" : `${found.length} student repositories exist`} that PXL Classroom has no record of. ` +
@@ -210,7 +225,8 @@ async function main() {
       `${lines.join("\n")}\n\n` +
       `On the **Organization** page of PXL Classroom, **Retry** beside each one adds the student and keeps the repository and the work in it.` +
       pressed +
-      twoRepos,
+      twoRepos +
+      noAccount,
   );
   await setOutput("dedup", `unrecorded-${createHash("sha256").update(found.map((f) => f.repo.toLowerCase()).sort().join("\n")).digest("hex").slice(0, 16)}`);
 }

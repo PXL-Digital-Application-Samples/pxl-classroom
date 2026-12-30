@@ -18,13 +18,15 @@ const hoursAgo = (h) => new Date(Date.now() - h * 3600_000).toISOString();
 const COMMENT_ID = 4242;
 
 /** The nightly's notice, as find-unrecorded-repos.mjs and notify.mjs write it. */
-const unrecorded = (reactions = 0) => ({
+const unrecorded = (reactions = 0, extraLines = '') => ({
   id: COMMENT_ID,
   body: `${DEDUP_MARKER}unrecorded-abc-->\n### [ERROR] provisioning-failed\n\n**Assignment:** unrecorded-repositories\n**Time:** ${hoursAgo(6)}\n\n` +
     'A student repository exists that PXL Classroom has no record of. The student can work in it, but is missing from the student list.\n\n' +
     '- `lab-3-bob` - student `bob` (assignment `lab-3`)\n' +
     `- \`lab-3-${LECTURER.login}\` - student \`${LECTURER.login}\` (assignment \`lab-3\`)\n` +
-    '- `old-x-ann` - student `ann` (assignment `old-x`)\n\n' +
+    '- `old-x-ann` - student `ann` (assignment `old-x`)\n' +
+    extraLines +
+    '\n' +
     'On the **Organization** page of PXL Classroom, **Retry** beside each one adds the student.\n',
   html_url: `${ISSUE.html_url}#unrecorded`,
   updated_at: hoursAgo(6),
@@ -36,7 +38,7 @@ const lab = (deadline) => ({
   template: { owner: ORG, repository: 'starter' }, repository_name_pattern: 'lab-3-{github_login}', deadline_at: deadline,
 });
 
-async function open(page, { deadline = new Date(Date.now() + 7 * 86400_000).toISOString(), reactions = 0, rows = null } = {}) {
+async function open(page, { deadline = new Date(Date.now() + 7 * 86400_000).toISOString(), reactions = 0, rows = null, extraLines = '' } = {}) {
   const dispatches = [];
   const reactionCalls = [];
   await injectAuth(page, LECTURER);
@@ -53,7 +55,7 @@ async function open(page, { deadline = new Date(Date.now() + 7 * 86400_000).toIS
       ...(rows ? { 'lab-3': { schema_version: 1, assignment_id: 'lab-3', generated_at: new Date().toISOString(), students: rows } } : {}),
     },
     trackingIssue: ISSUE,
-    trackingComments: [unrecorded(reactions)],
+    trackingComments: [unrecorded(reactions, extraLines)],
     workflowDispatches: dispatches,
   });
   await page.route(`**/issues/comments/${COMMENT_ID}/reactions**`, async (route) => {
@@ -101,6 +103,23 @@ test.describe('107 - repositories nobody recorded', () => {
     await expect(bob).toContainText("on the assignment's list already, with lab-3-bobold");
     await expect(bob.locator('[data-held-by]').getByRole('link', { name: 'lab-3-bobold' })).toHaveAttribute('href', `https://github.com/${ORG}/lab-3-bobold`);
     await expect(bob.getByRole('button')).toHaveCount(0);
+    expect(dispatches).toHaveLength(0);
+  });
+
+  // 2026-12-30, PXL-Digital-SNE-Werkplekleren: "Retry @GurjantSinghPXL" was
+  // offered over a name no account holds, and Retry stopped at "No GitHub
+  // account named". The nightly marks such a line (lib/unrecorded-repos.mjs
+  // `noAccountByName`); the page says so and offers nothing to press.
+  test('a login no GitHub account holds: said so, and no Retry', async ({ page }) => {
+    const { dispatches } = await open(page, {
+      extraLines: '- `lab-3-gonenow` - student `gonenow` (assignment `lab-3`) - no GitHub account has this name\n',
+    });
+    const gone = line(page, 'lab-3-gonenow');
+    await expect(gone).toHaveAttribute('data-advice', 'no-account');
+    await expect(gone).toContainText('No GitHub account is called @gonenow now');
+    await expect(gone.getByRole('button')).toHaveCount(0);
+    // The other lines are read as before.
+    await expect(line(page, 'lab-3-bob').getByRole('button', { name: 'Retry @bob' })).toBeVisible();
     expect(dispatches).toHaveLength(0);
   });
 
