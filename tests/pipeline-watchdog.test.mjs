@@ -568,13 +568,13 @@ test("deployHistory - reads whether a deploy kept an org only as far as the deci
   }
 });
 
-test("deployHistory - a run failed by the beta build, whose pages went live, is a deploy that worked", async () => {
-  // The run also builds the beta channel; a beta that failed failed the run,
-  // and the watchdog redeployed good pages and then stopped retrying real ones.
+test("deployHistory - a run that says failure, whose pages went live, is a deploy that worked", async () => {
+  // Judged by the deploy job, never the run: read by the run, the watchdog
+  // redeployed good pages and then stopped retrying real ones.
   const { deployHistory } = await import("../scripts/pipeline-watchdog.mjs");
   const gh = stubRuns([
     [/actions\/workflows\/deploy-frontend\.yml\/runs/, { body: { workflow_runs: [deployRun(8, "failure", 20)] } }],
-    [/actions\/runs\/8\/jobs/, { body: { jobs: [{ name: "build-beta", conclusion: "failure", steps: [] }, { name: "build", conclusion: "success", steps: [] }, { name: "deploy", conclusion: "success", steps: [] }] } }],
+    [/actions\/runs\/8\/jobs/, { body: { jobs: [{ name: "build", conclusion: "success", steps: [] }, { name: "deploy", conclusion: "success", steps: [] }] } }],
   ]);
   try {
     const history = await deployHistory({ owner: "o", repo: "r", ghOpts: { token: "t", throwOnError: true } });

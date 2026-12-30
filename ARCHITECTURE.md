@@ -684,8 +684,7 @@ All in `.github/workflows/` of the hub. Triggered as noted.
 | `retry-acceptance.yml` | `workflow_dispatch` | Lecturer retry for failed student acceptances (with optional window bypass). The acceptance record is removed in the checkout only; a refused retry commits nothing. |
 | `weekly-usage-report.yml` | `cron 0 22 * * SUN` + `workflow_dispatch` | Sunday 22:00 UTC. An `app-declaration` job compares the live App's declared permissions against `MANIFEST_APP_PERMISSIONS` (`scripts/check-app-declaration.mjs`). An `installation-approvals` job (`environment: provisioning`) then walks `GET /app/installations` and sorts them against `participating-orgs.yml` (`scripts/check-installation-approvals.mjs`): a participating org that has not approved the declaration fails, a participating org with no installation fails, and a third-party installation is reported as a notice - the App is publicly listed because hub-and-spoke needs it to be, so unrelated accounts can and do install it. Then a per-org matrix: fetch Enhanced Billing usage for the past 7 days, threshold per SKU, write report to control repo, @-mention budget owner if anything over, fail run on overrun. |
 | `setup-org.yml` | `workflow_dispatch` | Create `pxl-classroom-control` in target org; register org in `participating-orgs` branch. |
-| `deploy-frontend.yml` | `push` to `main` (paths: `frontend/**`, `lib/**`, `schemas/**`, `acceptance/claim-keys.json`) + `workflow_dispatch` | Build SPA + copy schemas -> publish to GitHub Pages, with the `beta` branch's build under `beta/` (§10.8). |
-| `beta-channel.yml` | `push` to `beta` | Dispatches `deploy-frontend.yml` on `main`, which is the only place the site deploys from (§10.8). |
+| `deploy-frontend.yml` | `push` to `main` (paths: `frontend/**`, `lib/**`, `schemas/**`, `acceptance/claim-keys.json`) + `workflow_dispatch` | Build SPA + copy schemas -> publish to GitHub Pages. |
 | `sync-starter-code.yml` | `workflow_dispatch` | Bring each student repository from its own starting point up to a template commit: untouched files land on `main`, edited ones arrive as a PR (§11.7). |
 | `open-feedback-prs.yml` | `workflow_dispatch` | Open (or adopt) the draft Feedback PR per student, once they have commits ahead of `pxl-baseline` (§11.4). |
 | `_find-orgs.reusable.yml` | `workflow_call` | Reusable: resolve the participating-org matrix, narrowed to one org when a caller passes `org`. |
@@ -921,7 +920,7 @@ Admin sets Actions spending limit + budget alerts on <org>
 
 ## 10. Frontend
 
-[10.1 Routes](#101-routes) · [10.2 Authentication](#102-authentication) · [10.2.1 The device-flow CORS proxy](#1021-the-device-flow-cors-proxy) · [10.3 Data sources](#103-data-sources) · [10.4 Validation](#104-validation) · [10.5 CLI companion](#105-cli-companion) · [10.6 Design System & Visual Architecture](#106-design-system--visual-architecture) · [10.7 The in-app manual](#107-the-in-app-manual) · [10.8 The beta channel](#108-the-beta-channel)
+[10.1 Routes](#101-routes) · [10.2 Authentication](#102-authentication) · [10.2.1 The device-flow CORS proxy](#1021-the-device-flow-cors-proxy) · [10.3 Data sources](#103-data-sources) · [10.4 Validation](#104-validation) · [10.5 CLI companion](#105-cli-companion) · [10.6 Design System & Visual Architecture](#106-design-system--visual-architecture) · [10.7 The in-app manual](#107-the-in-app-manual)
 
 Vue 3 SPA, built with Vite, deployed as static files to GitHub Pages from the hub. No server runtime. Auth state is kept in memory and in localStorage until GitHub's 8-hour expiry or a sign-out, so a new tab or a browser restart does not ask for another device code; `frontend/src/lib/auth-storage.js` is the one module that reads and writes it. The token is never refreshed and never kept past its expiry. Every tab follows the stored sign-in: a sign-in, sign-out or account switch in one tab reloads the others (`followSignInAcrossTabs` in `api.js`), except a tab with unsaved edits, which keeps them and is told what changed. What that costs: on a shared computer the next person is still signed in until expiry, and Sign out removes the token from the browser without revoking it at GitHub, because revoking needs the App's client secret (github.com/settings/applications revokes it).
 
@@ -934,7 +933,7 @@ The SPA is dual-theme (dark default / light / system) with every colour declared
 | `/` | `HomeView` | Role-adaptive portal - unauthenticated landing with sign-in & direct lookup; authenticated student "My Assignments" (accepted repos only); lecturer dashboard router |
 | `/:org/i/:inviteToken` | `AssignmentView` | Student - invitation link: resolves the assignment from the token's subject, accept flow, polling, repo link |
 | `/dashboard`, `/dashboard/:org/*` | `OrgShell` | Every page of an organization is a child of this one: it draws the **shared top bar** once - logo, the org picker (`OrgPicker.vue`: live status lights & memory, listed green, then amber, then unlit, A-Z within each, and not reordered while open - `frontend/src/lib/org-order.js`), where you are below the org (the assignment's title, which the assignment page reports through `lib/assignment-crumb.js`; the way back to the cards is "← Assignments" at the start of the page itself), and the org's tabs centred - so moving between the pages swaps only the page. The tabs show once this session has seen the account read that org (`lib/org-session.js`); the org list and lights are shared there too |
-| `/dashboard/:org` | `DashboardView` | Lecturer - the **Assignments** list: a **drafts row** above the cards (each opens its Settings tab), the published, closed and archived assignments as cards, and New assignment. Above it, once, a *New look* card saying where things moved (`WhatsNewCard.vue`): staff only, remembered per browser after *Got it* (`lib/whats-new.js`; a new `WHATS_NEW_VERSION` shows a later one once), and on the beta channel per session only, so it does not use up the live app's one showing |
+| `/dashboard/:org` | `DashboardView` | Lecturer - the **Assignments** list: a **drafts row** above the cards (each opens its Settings tab), the published, closed and archived assignments as cards, and New assignment. Above it, once, a *New look* card saying where things moved (`WhatsNewCard.vue`): staff only, remembered per browser after *Got it* (`lib/whats-new.js`; a new `WHATS_NEW_VERSION` shows a later one once) |
 | `/dashboard/:org/roster` | `RosterView` | Lecturer - the organization's roster (`students/roster.yml`): import, edit, link accounts, claims. One per org; an assignment admits all of it or a selection from it (its `cohort`). Reached from the org header's *Assignments / Roster / Organization* switch (`OrgSwitch`, on every page of the org) |
 | `/dashboard/:org/organization` | `OrganizationView` | Lecturer - what needs the lecturer first: recent notices from the control repo's tracking issue, one sentence each with the rest behind *More*, those about an assignment that no longer exists left out and the organization-wide ones always kept (`noticesForLecturer`, `lib/org-notices.mjs`), or *All quiet*. Each can be marked **Dealt with**: a 👍 on its comment on the tracking issue (`DEALT_WITH_REACTION`), which every lecturer sees, survives the nightly rewriting the comment, and is taken back from *N notices marked dealt with* by removing one's own 👍. Then the organization itself (`lib/org-facts.mjs`): its GitHub plan and what that does to a deadline lock, protected branches, environments, Actions minutes and jobs at once (on Free the consequences and the free teacher upgrade behind *What this means*), its owners, members and outside collaborators and what its base permission lets members read, its Actions minutes this month and any charge, and its repositories and storage - all of which GitHub answers to owners only, so anyone else is told an owner can see it. Below that one folded **Advanced** section - Usage & limits, System health, Connection & setup, Recent runs - that reads nothing until opened and is shown whatever state the rest of the page is in, because System health is the tool for when the page cannot load. The Organization tab carries the notice count on every page of the org (`loadNeedsYou`, `frontend/src/lib/org-session.js`, through the same rule) |
 | `/dashboard/:org/new` | `AdminView` (`mode: 'new'`) | Lecturer - a new assignment: the editor on its own. Saved, it moves to the assignment's Settings tab - after a Save & publish has dispatched, never in the middle of one, carrying the publish that is going live over (`?publishing=1`) |
@@ -1098,51 +1097,6 @@ including that a topic's internal anchor links resolve, and that at least one
 It parses the markdown with its own reader rather than importing the build
 script, because a checker built from the transform it checks validates its own
 bugs.
-
-### 10.8 The beta channel
-
-The SPA can only really be tested in production: the orgs, the App
-installations, the rosters and the sign-in proxy exist nowhere else. So the
-site carries a second build of the SPA, from the `beta` branch, at
-`<site>/beta/` (`/pxl-classroom/beta/`). It is the only branch besides
-`participating-orgs` and Dependabot's, and it exists only while there is
-something to test; operating it is [ADMIN.md §9](ADMIN.md). **The channel is
-off unless the repository variable `BETA_CHANNEL` is `on`** (off since
-2026-10-07): `build-beta` and `beta-channel.yml` are skipped, the production
-build publishes the "no beta" page, and nothing about a beta can fail a
-deploy. Even on, the watchdog judges a deploy by its `deploy` job, never the
-run, so a failed beta does not read as failed student pages
-(`lib/pages-kept.mjs` `pagesOutcome`).
-
-- **Same origin, so same sign-in and same data.** The beta reads the stored
-  sign-in production wrote and writes to the same control repos. Nothing about it
-  is a sandbox; the banner on every page says so (`App.vue`).
-- **One Pages artifact.** `deploy-frontend.yml` always runs on `main`. Its
-  `build-beta` job builds the branch with `VITE_BASE_URL=/<repo>/beta/`, and
-  `build` places that output at `dist/beta/` beside production, with a copy of
-  the already-scanned `data/`. A push to `beta` dispatches it
-  (`beta-channel.yml`); so does every production deploy, which rebuilds the
-  beta with it.
-- **Branch code never runs beside a credential.** `build-beta` has no
-  environment and checks out with `persist-credentials: false`; `build`, which
-  is in `provisioning`, only downloads its static files.
-- **The schemas are main's.** `build-beta` fails when `schemas/` differs from
-  `main`, because the hub validates what it reads against main's. A schema
-  change lands on main first and is merged into `beta`.
-- **A failed or absent beta never costs production its deploy.** `build` runs
-  on `!cancelled()` and publishes `pages/beta-unavailable.html` as
-  `beta/index.html` instead, and `deploy` runs on `build`'s result alone -
-  every job downstream of `build-beta`, at any depth, carries its own `if:`.
-- **`beta/index.html` always exists.** `404.html` is the one fallback for the
-  whole site and keeps two path segments under `beta/`, so a deep link reaches
-  the beta app; with nothing there, it would redirect to a path that 404s back
-  into itself.
-- **What the beta hands out points at production.** Invitation and
-  confirm-email links and the App manifest URLs are built from
-  `VITE_PUBLIC_BASE_URL` (`frontend/src/lib/channel.js`), which the beta build
-  sets to the production base. A cohort is never given a beta link.
-
-`tests/beta-channel.test.mjs`.
 
 ## 11. Deadlines, evidence, lock-down, preservation
 

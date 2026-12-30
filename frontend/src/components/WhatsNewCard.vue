@@ -25,10 +25,9 @@
 
 <script setup>
 import { ref } from 'vue'
-import { buildChannel } from '../lib/channel.js'
 import { whatsNewStorage, whatsNewSeen, markWhatsNewSeen } from '../lib/whats-new.js'
 
-const storage = whatsNewStorage(buildChannel())
+const storage = whatsNewStorage()
 const open = ref(!whatsNewSeen(storage))
 
 function dismiss() {

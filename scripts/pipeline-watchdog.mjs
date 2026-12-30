@@ -166,8 +166,8 @@ export async function deployHistory({ owner, repo, ghOpts }) {
   for (const r of runs) {
     if (r.conclusion === "cancelled" || r.conclusion === "skipped") continue;
     // By the job that puts the pages live, and whether it kept an org's old
-    // ones (lib/pages-kept.mjs) - never the run's own conclusion, which a
-    // failed beta build sets to failure over pages that went out.
+    // ones (lib/pages-kept.mjs) - never the run's own conclusion, which can
+    // say failure over pages that went out.
     const jobs = await ghAllItems(`/repos/${owner}/${repo}/actions/runs/${r.id}/jobs?per_page=100`, "jobs", ghOpts);
     const { conclusion, kept } = pagesOutcome(r, jobs);
     if (conclusion === "cancelled" || conclusion === "skipped") continue;

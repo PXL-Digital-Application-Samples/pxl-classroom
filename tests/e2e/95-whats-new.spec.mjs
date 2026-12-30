@@ -3,8 +3,7 @@
 // Asked 2026-10-03, ahead of the new screens reaching the live app: tell
 // lecturers, once, in a few clear sentences, what moved. Lecturers only - a
 // student whose installation reaches the org is never told about staff
-// screens. Remembered per browser on the live app; on beta per session, so it
-// does not use up the live app's one showing (lib/whats-new.js).
+// screens. Remembered per browser (lib/whats-new.js).
 
 import { test, expect } from '@playwright/test';
 import { ORG, LECTURER, STUDENT_1, injectAuth, setupStandardMockRoutes } from '../fixtures/e2e-fixtures.mjs';

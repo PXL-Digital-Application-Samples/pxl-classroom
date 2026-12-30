@@ -15,12 +15,11 @@ function memoryStorage() {
   return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)) };
 }
 
-test("the live app remembers it in the browser, beta only for the session", () => {
+test("it is remembered in the browser, not only for the session", () => {
   const local = memoryStorage();
   const session = memoryStorage();
   const win = { localStorage: local, sessionStorage: session };
-  assert.equal(whatsNewStorage("", win), local);
-  assert.equal(whatsNewStorage("beta", win), session, "beta must not use up the live app's one showing");
+  assert.equal(whatsNewStorage(win), local);
 });
 
 test("seen once dismissed, and only for this version", () => {
@@ -46,5 +45,5 @@ test("a storage that throws shows the card and does not throw", () => {
   assert.doesNotThrow(() => markWhatsNewSeen(null));
   const hostile = {};
   Object.defineProperty(hostile, "localStorage", { get() { throw new Error("SecurityError"); } });
-  assert.equal(whatsNewStorage("", hostile), null);
+  assert.equal(whatsNewStorage(hostile), null);
 });
