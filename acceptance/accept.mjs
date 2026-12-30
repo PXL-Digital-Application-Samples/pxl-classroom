@@ -31,7 +31,7 @@ import { readSentinelTimelines } from "../lib/sentinel-timelines.mjs";
 import { repoTouched } from "../lib/untouched-repo.mjs";
 import { repositoryNameFor, repositoryNameProblem, slugifyTeamName } from "../lib/repo-name.mjs";
 import { sameLogin } from "../lib/github-login.mjs";
-import { renamesPath } from "../lib/login-rename.mjs";
+import { accountsOnRecord, renamesPath } from "../lib/login-rename.mjs";
 import { loginFromRepoName } from "../lib/unrecorded-repos.mjs";
 import { APP_SLUG, CLAIM_ADDRESS_FORMAT, CLAIM_DOMAINS, INSTITUTION } from "../lib/deployment.mjs";
 import {
@@ -338,7 +338,8 @@ async function runClaimGate({ assignment, assignmentId, roster, login, githubId,
     }
     // FIRST HOLDER wins, among every binding of this address (holdersOf).
     const first = (await holdersOf(dataDir, existing.email))[0];
-    if (first && Number(first.github_id) !== Number(githubId)) {
+    const rowIsAnother = Number.isInteger(existingEntry.github_id) && existingEntry.github_id !== Number(githubId);
+    if ((first && Number(first.github_id) !== Number(githubId)) || rowIsAnother) {
       await countIfGuess();
       await reject(
         CLAIM_REJECTIONS.TAKEN,
@@ -497,7 +498,12 @@ async function runClaimGate({ assignment, assignmentId, roster, login, githubId,
   }
 
   // 8. First come wins, and the real student complaining is the detector.
-  const taken = await findClaimForEmail(dataDir, opened.email, githubId);
+  // The roster row may already name its account, through a CSV import or an
+  // `enforced` assignment, with no claim file yet. That row is that account's,
+  // and the nightly fold would refuse this binding anyway, after the repository
+  // was made. Counted like a claim taken: it answers a guess at an address.
+  const taken = await findClaimForEmail(dataDir, opened.email, githubId) ??
+    (Number.isInteger(entry.github_id) && entry.github_id !== Number(githubId) ? entry : null);
   if (taken) {
     await countFailure();
     await reject(
@@ -1032,6 +1038,21 @@ async function main() {
         // Unreadable: the checks below say what they say about a broken record.
       }
       if (Number.isInteger(holder) && holder !== Number(githubId)) await refuseReusedLogin();
+    }
+    // Not only this assignment's records say whose a login is. A student who
+    // renamed before accepting THIS assignment still has the roster row, the
+    // claim, a team seat and other assignments' records under the old name, and
+    // the roster gate and the team lookup below match by name. Asked of every
+    // record but the ledger, as acceptance/reserve.mjs asks: the ledger says only
+    // that a name was once held, and the record holder's own attempt has had its
+    // records moved by reserve.mjs before this runs.
+    const others = [...accountsOnRecord(dataDir, { ledger: false })]
+      .filter(([id, held]) => id !== Number(githubId) && [...held].some((h) => sameLogin(h, login)));
+    if (others.length > 0) {
+      await reject(
+        "rejected:login-reused",
+        "This GitHub username belongs to a different account in this course's records. If you took this username over from someone else, ask your lecturer.",
+      );
     }
   }
   if (issueNumber && existsSync(acceptFile)) {

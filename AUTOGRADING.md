@@ -210,6 +210,7 @@ They are listed by name in the Autograder panel with the reason. They are **not*
 | Could not read the students' overrides | On ANY assignment: one of the files holding extra hand-ins and your grading decisions (a chosen commit, a score by hand) could not be read, so no score was read at all - a grant that was not read would count against that student, and a decision that was not read would be overwritten. Reload the page. |
 | no autograding run at commit `abc1234` | No workflow produced a grading check run there. Check the template still has one, and that the student did not delete it. |
 | could not read the score annotations | The run exists, its results could not be read. Try again; if it persists, open the run. |
+| reports 2 different scores (20/20, 12/20) | The run carries more than one score. The student's own code can print a score line onto the grading log, so neither is recorded. Open the run's log to see which one the grader wrote, and set the score by hand. |
 
 ## Things that go wrong
 

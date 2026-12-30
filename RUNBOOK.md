@@ -1100,7 +1100,7 @@ Autograding on with **no** checks makes the injected workflow **fail**, saying s
 
 A check run created by GitHub Actions has an empty output body. The reporter emits `Points <earned>/<total>` and `{"totalPoints":…,"maxPoints":…}` as **annotations**, and that is what is read, from the Checks API at each student's graded commit. Results are written to `grading/<id>/summary.json` in the control repository.
 
-A run that finished with no such annotation is recorded from the run's conclusion instead - full marks or zero - and marked `score_source: "conclusion"`, so it can be told apart from a measured score. A run that **never ran** is not scored at all.
+A run that finished with no such annotation is recorded from the run's conclusion instead - full marks or zero - and marked `score_source: "conclusion"`, so it can be told apart from a measured score. A run that **never ran** is not scored at all. Neither is a run whose annotations carry **two different scores**: the student's own code can print a score line onto the grading log, so the row names both scores and you open the run's log to see which one the grader wrote.
 
 #### A hand-in limit, and one student who may hand in more
 

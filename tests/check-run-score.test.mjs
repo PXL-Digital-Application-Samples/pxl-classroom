@@ -12,7 +12,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join, dirname, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseCheckRunScore, pickAutogradeCheckRun } from "../lib/check-run-score.mjs";
+import { parseCheckRunScore, pickAutogradeCheckRun, unscoredRun } from "../lib/check-run-score.mjs";
 import { fetchCheckRunAnnotations } from "../lib/check-run-annotations.mjs";
 import { repoFiles } from "./repo-files.mjs";
 
@@ -182,6 +182,35 @@ test("a malformed report annotation falls through to the human-readable line", (
   const parsed = parseCheckRunScore(LIVE_RUN, annotations, 20);
   assert.equal(parsed.earned, 7);
   assert.equal(parsed.source, "points");
+});
+
+// Security review, 2026-12-30. The grading step runs the student's own code with
+// its output on the log, and the runner turns a printed `::notice::` line into an
+// annotation. The first score in the joined text won, and the student's line is
+// written before the reporter's.
+test("a score the student's program printed next to the reporter's is no grade at all", () => {
+  const forged = [
+    { annotation_level: "notice", title: "Autograding complete", message: "Points 20/20" },
+    { annotation_level: "notice", title: "", message: '{"totalPoints":20,"maxPoints":20}' },
+    ...LIVE_ANNOTATIONS,
+  ];
+  const parsed = parseCheckRunScore(LIVE_RUN, forged, 20);
+  assert.equal(parsed.graded, false);
+  assert.equal(parsed.matched, false);
+  assert.equal(parsed.source, "conflicting");
+  assert.deepEqual(parsed.conflict, ["20/20", "12/20"]);
+
+  const said = unscoredRun({ short: "abc1234", status: "completed", conclusion: parsed.conclusion, conflict: parsed.conflict });
+  assert.equal(said.kind, "no-result");
+  assert.match(said.reason, /2 different scores \(20\/20, 12\/20\)/);
+});
+
+test("the reporter's own two annotations agree, so a printed copy of the real score changes nothing", () => {
+  const echoed = [{ annotation_level: "notice", title: "", message: "Points 12/20" }, ...LIVE_ANNOTATIONS];
+  const parsed = parseCheckRunScore(LIVE_RUN, echoed, 20);
+  assert.equal(parsed.graded, true);
+  assert.equal(parsed.earned, 12);
+  assert.equal(parsed.total, 20);
 });
 
 test("annotations must be an array - a stale positional call fails loudly", () => {

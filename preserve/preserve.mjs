@@ -302,6 +302,9 @@ async function main() {
       !/^[0-9a-f]{7,40}$/i.test(String(sourceSha)) ? `snapshot_sha "${sourceSha}" is not a git object id`
       : !NAME.test(String(sourceRepo)) ? `repo_name "${rec.repo_name}" is not a valid repository name`
       : !REF_KEY.test(String(targetRefKey)) ? `"${targetRefKey}" is not a valid team slug or login`
+      // The login too on a team row: it names the observations folder the
+      // preservation record is written to, whatever the ref is keyed on.
+      : !REF_KEY.test(String(login)) ? `github_login "${login}" is not a valid login`
       : null;
     if (shapeProblem) {
       log(`preserve ${login}`, { ok: false, note: shapeProblem });

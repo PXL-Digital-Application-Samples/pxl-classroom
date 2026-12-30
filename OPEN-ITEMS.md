@@ -82,7 +82,15 @@ gh api "orgs/<org>/rulesets?per_page=100" --jq '.[] | select(.name|startswith("p
 
 **Status: open.** Verified 2026-09-02.
 
-[ADMIN.md](ADMIN.md) §1.4 tells an administrator to add lecturers as **Write collaborators** on the hub repo, because publishing an assignment and retrying an acceptance both `workflow_dispatch` on the hub with the lecturer's own token, and write is what that needs. It is the correct grant and the smallest one.
+[ADMIN.md](ADMIN.md) §1.4 tells an administrator to add lecturers as **Write collaborators** on the hub repo, because publishing an assignment and retrying an acceptance both `workflow_dispatch` on the hub with the lecturer's own token, and write is what that needs. It is the smallest grant that works.
+
+Write on the hub is also a way to the provisioning App's key, if pushing to `main` is not restricted: a pushed workflow step in the `provisioning` environment can print `PXL_APP_PRIVATE_KEY`, which writes to every participating organization. Since 2026-12-30 the ruleset `Only admins update main` lets only organization and repository admins update `main`, so a Write collaborator can dispatch but cannot push. Whether it holds:
+
+```
+gh api repos/PXL-Digital-Application-Samples/pxl-classroom/rulesets --jq '.[].name'   lists "Only admins update main"
+```
+
+The `participating-orgs` branch stays outside that ruleset, because the Setup-Organization workflow pushes to it with the run's own `GITHUB_TOKEN`. A Write collaborator can therefore edit the registry, and an organization taken out of it drops out of the nightly collect, finalize and deadline-sentinel runs. Accepted: anyone given hub access is trusted with the courses it runs.
 
 Nobody has ever done it. Measured today:
 

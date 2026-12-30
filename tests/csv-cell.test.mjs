@@ -34,6 +34,15 @@ const VALUES = [
   "+1 11 26 00 00",
   "-3B",
   "@student",
+  // The rest of OWASP's list (security review, 2026-12-30): whitespace a
+  // spreadsheet may trim before it reads a formula, and the full-width forms.
+  "\t=HYPERLINK(\"https://x\")",
+  "\r=1+1",
+  "\n=1+1",
+  "\uFF1DHYPERLINK(\"https://x\")",
+  "\uFF0B1",
+  "\uFF0D1",
+  "\uFF20x",
   // Things that exercise the quoting half rather than the guard.
   'Say "hello"',
   "Doe, John",
@@ -60,7 +69,7 @@ test("a Flemish surname is not renamed on the way in", () => {
 });
 
 test("a formula lead is guarded on the way out and unguarded on the way in", () => {
-  for (const dangerous of ["=SUM(A1)", "+1", "-3B", "@x"]) {
+  for (const dangerous of ["=SUM(A1)", "+1", "-3B", "@x", "\t=1", "\uFF1D1", "\uFF0B1", "\uFF0D1", "\uFF20x"]) {
     const written = csvCell(dangerous);
     assert.equal(written[0], "'", `${dangerous} must not reach a spreadsheet unguarded`);
     assert.equal(stripFormulaGuard(written), dangerous);

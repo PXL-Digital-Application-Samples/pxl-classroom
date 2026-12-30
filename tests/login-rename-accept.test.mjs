@@ -298,6 +298,49 @@ test("Retry under a name another account holds now is refused, and the student's
 
 // GitHub can start a run hours late. An attempt from before the rename, run after
 // the records moved, moved them all back and asked provisioning to grant a dead name.
+// Security review, 2026-12-30. The check above read only this assignment's
+// records, so on an assignment the renamed student had not accepted yet, whoever
+// registered the freed name went through the roster gate and the team lookup as
+// them: both match by name.
+const ID2 = "lab2";
+const SECOND = INDIVIDUAL.replace("lab-{github_login}", "lab2-{github_login}");
+
+test("somebody who registered the old name is refused on an assignment the student has not accepted yet", () => {
+  standing();
+  const remote = remoteWith(individual({ [`assignments/${ID2}.yml`]: SECOND }));
+  const before = remoteHead(remote);
+  const res = reserve(checkout(remote), { ASSIGNMENT_ID: ID2, GITHUB_LOGIN: OLD, GITHUB_ID: "99" });
+  assert.equal(res.status, 0, res.log);
+  assert.equal(res.outputs.outcome, "rejected:login-reused", res.log);
+  assert.equal(res.outputs.target_repo, undefined, "nothing to hand over");
+  assert.equal(remoteHead(remote), before);
+});
+
+test("a roster row that names its account is somebody else's for another id under that name", () => {
+  standing({});
+  const remote = remoteWith({
+    "students/roster.yml": `schema_version: 2\nstudents:\n  - student_number: "1"\n    full_name: A\n    github_login: ${OLD}\n    github_id: 77\n`,
+    [`assignments/${ID2}.yml`]: SECOND.replace("roster_mode: open", "roster_mode: enforced"),
+  });
+  const before = remoteHead(remote);
+  const res = reserve(checkout(remote), { ASSIGNMENT_ID: ID2, GITHUB_LOGIN: OLD, GITHUB_ID: "99" });
+  assert.equal(res.status, 0, res.log);
+  assert.equal(res.outputs.outcome, "rejected:login-reused", res.log);
+  assert.equal(remoteHead(remote), before);
+});
+
+test("the account the records name is admitted to a new assignment under the same name", () => {
+  standing({});
+  const remote = remoteWith(individual({
+    "students/roster.yml": `schema_version: 2\nstudents:\n  - student_number: "1"\n    full_name: A\n    github_login: ${OLD}\n    github_id: 77\n`,
+    [`assignments/${ID2}.yml`]: SECOND.replace("roster_mode: open", "roster_mode: enforced"),
+  }));
+  const res = reserve(checkout(remote), { ASSIGNMENT_ID: ID2, GITHUB_LOGIN: OLD, GITHUB_ID: "77" });
+  assert.equal(res.status, 0, res.log);
+  assert.equal(res.outputs.outcome, "accepted", res.log);
+  assert.equal(res.outputs.target_repo, `lab2-${OLD}`);
+});
+
 test("an attempt from before the rename, run after the move, changes nothing", () => {
   standing();
   const remote = remoteWith(moved());

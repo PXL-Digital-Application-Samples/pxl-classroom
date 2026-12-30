@@ -586,6 +586,32 @@ test("REUSE: a binding to an address an EARLIER binding holds is refused as take
   assert.equal(res.outputs.outcome, "rejected:claim-taken");
 });
 
+// Security review, 2026-12-30. A row a CSV import or an `enforced` assignment
+// already tied to an account had no claim file, so anyone who knew the address
+// was admitted as that row, and the nightly fold refused it only after the
+// repository was made.
+const pinnedRoster = (id) => ({ schema_version: 2, students: [{ ...namedRoster.students[0], github_id: id }] });
+
+test("CLAIM MODE: a row tied to another account is taken, whoever knows its address", () => {
+  const res = run(makeDir({ over: claimMode, roster: pinnedRoster(7) }), { CLAIM_PRIVATE_KEY: keys.privateKey, CLAIM_PAYLOAD: SEALED.aliceNamed });
+  assert.equal(res.outputs.outcome, "rejected:claim-taken", res.stdout + res.stderr);
+});
+
+test("CLAIM MODE: a row tied to this account is still claimed by it", () => {
+  const res = run(makeDir({ over: claimMode, roster: pinnedRoster(GITHUB_ID) }), { CLAIM_PRIVATE_KEY: keys.privateKey, CLAIM_PAYLOAD: SEALED.aliceNamed });
+  assert.equal(res.outputs.outcome, "accepted", res.stdout + res.stderr);
+});
+
+test("REUSE: a binding to an address whose row is tied to another account is refused as taken", () => {
+  const res = run(makeDir({ over: claimMode, roster: pinnedRoster(7), claims: [namedBinding()] }), { CLAIM_PRIVATE_KEY: keys.privateKey });
+  assert.equal(res.outputs.outcome, "rejected:claim-taken", res.stdout + res.stderr);
+});
+
+test("REUSE: ...and a binding whose row is tied to this account is admitted", () => {
+  const res = run(makeDir({ over: claimMode, roster: pinnedRoster(GITHUB_ID), claims: [namedBinding()] }), { CLAIM_PRIVATE_KEY: keys.privateKey });
+  assert.equal(res.outputs.outcome, "accepted", res.stdout + res.stderr);
+});
+
 test("REUSE: ...and the EARLIER holder of a duplicated address is still admitted", () => {
   const later = { ...namedBinding(), github_login: "mallory", github_id: 2, claimed_at: "2026-09-20T00:00:00.000Z" };
   const dir = makeDir({ over: claimMode, roster: namedRoster, claims: [later, namedBinding({ claimed_at: "2026-09-01T00:00:00.000Z" })] });

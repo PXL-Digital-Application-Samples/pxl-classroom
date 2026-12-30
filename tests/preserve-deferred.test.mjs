@@ -240,6 +240,18 @@ test("a row with no github_login is an error too, not a crash", async () => {
   });
 });
 
+// Security review, 2026-12-30. On a team row only the slug was shape-checked, and
+// the login names the folder preservation.json is written to.
+test("a team row's login is shape-checked too, before it names a folder", async () => {
+  await withStubApi(async (api) => {
+    const dir = makeControlDir([{ ...good, github_login: "..", team_slug: "alpha" }]);
+    const res = await runPreserve(dir, api);
+    assert.doesNotMatch(res.outputs, /outcome=fail:exception/);
+    assert.match(res.outputs, /error_count=1/);
+    assert.match(res.stdout, /github_login "\.\." is not a valid login/);
+  });
+});
+
 test("the deferred and no-submission guards still run before the shape check", async () => {
   // Order matters: a deferred row legitimately has no snapshot, and asking it
   // for a repo name first would turn a lecturer's decision into an error.

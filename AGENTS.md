@@ -145,6 +145,7 @@ Breaking one of these has cost this project a real incident.
 ### Grading
 
 - **A check run that did not run is not a zero**: only `success` and `failure` are attempts (`lib/check-run-score.mjs`).
+- **A score the student's code can print counts only when every score on the run agrees** (`parseCheckRunScore`, `source: "conflicting"`).
 - **"No score" is several answers, and a failed row stores which** (`kind`, `lib/grade-cohort.mjs`).
 - **A run is filed under the ref it ran on, not the commit it checked out, and a re-run under the run it re-ran** (`lib/grading-attempt.mjs`).
 - **A per-student decision that overrules the rules is stored where every grader reads, never applied once** (`lib/grade-override.mjs`).
