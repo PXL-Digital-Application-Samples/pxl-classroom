@@ -61,7 +61,7 @@ const FILES = walkMarkdown();
 /**
  * Blank out code, keeping every other character in place.
  *
- * Code is not prose and must not be read as prose. CLAUDE.md carries the
+ * Code is not prose and must not be read as prose. LESSONS.md carries the
  * regex `^[A-Za-z0-9](-?[A-Za-z0-9]){0,38}$`, and the `](-?[A-Za-z0-9])` in the
  * middle of it is a perfectly good markdown link as far as a regex is
  * concerned - the first run of this guard duly reported a dead link to

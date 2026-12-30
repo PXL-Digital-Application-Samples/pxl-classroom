@@ -99,7 +99,7 @@ function gitEnv() {
  * baffling shell error; a stray `$(...)` into something worse.
  *
  * execFileSync removes the shell from the path entirely, which is the same
- * reasoning CLAUDE.md applies to `${{ }}` in workflow YAML: the question is
+ * reasoning AGENTS.md applies to `${{ }}` in workflow YAML: the question is
  * never "is this attacker-reachable", it is "is this a literal I wrote".
  */
 function git(args, opts = {}) {
@@ -240,7 +240,7 @@ async function main() {
     // Under `late_policy: block`, a student who only pushed after the deadline
     // has nothing to preserve. That is the policy working, not a failure - one
     // slacker used to turn the run `partial` and the nightly amber for the
-    // whole cohort. CLAUDE.md's "an empty population is not a failure" one
+    // whole cohort. LESSONS.md's "an empty population is not a failure" one
     // level down: it covered zero records, not zero submissions.
     if (!sourceSha && rec.no_submission) {
       noSubmissionCount++;

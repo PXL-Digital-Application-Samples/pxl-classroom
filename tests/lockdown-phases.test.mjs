@@ -440,7 +440,7 @@ test("a student the sentinel DEFERRED is not backdated to its instant", async ()
       join(dir, "overrides", "exam", "alice.json"),
       // The append-only shape override.schema.json requires. The flat
       // `deadline_at` form is dead - a fixture built that way is read as no
-      // extension at all, which is the exact failure CLAUDE.md records.
+      // extension at all, which is the exact failure LESSONS.md records.
       JSON.stringify({
         schema_version: 1,
         assignment_id: "exam",

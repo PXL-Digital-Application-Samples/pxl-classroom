@@ -14,7 +14,7 @@
 //
 // NOT "a retired record exists". `retired/<id>/` is written by EVERY delete, and
 // a lecturer may delete an assignment nobody joined and start again under the
-// same id - CLAUDE.md makes that the standing rule about the deletion record,
+// same id - AGENTS.md makes that the standing rule about the deletion record,
 // and the Admin Panel's own collision check reads the manifest for exactly that
 // case. So the question is whether the document THIS plan was read from is
 // still in the tree the commit will be built on. The retired manifest only says

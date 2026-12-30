@@ -21,7 +21,7 @@
 // commit to the archive and verifies the remote SHA equals it, so the preserved
 // SHA and the source SHA are the same object by construction.
 //
-// Same class as the `earned_points` bug already in CLAUDE.md - a report field
+// Same class as the `earned_points` bug already in LESSONS.md - a report field
 // every consumer reads and nothing writes - and it survived for the same reason:
 // the fixtures supplied it, so the tests described a document no backend emits.
 // Hence the second test here, which checks the producer and the consumer agree

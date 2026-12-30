@@ -287,7 +287,7 @@ test("republishing keeps the link, regenerating retires it", () => {
     // beside its `pubkey` output says outputs are readable in the run log.
     // This is also the more honest channel - the file in the private control
     // repo is where the token actually lives, and parseInviteFields is the one
-    // sanctioned reader (CLAUDE.md), shared with the SPA.
+    // sanctioned reader (LESSONS.md), shared with the SPA.
     return { ...outputs, token: parseInviteFields(readFileSync(file, "utf8")).invite_token };
   };
 

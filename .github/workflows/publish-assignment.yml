@@ -272,7 +272,7 @@ jobs:
       # in its commit message rather than a lint result. Splitting is the
       # platform-neutral fix; a Windows-only workaround would reintroduce
       # exactly the local-vs-CI drift scripts/lint.mjs exists to end.
-      # Keep each block well under 4 KB. See CLAUDE.md, Linting.
+      # Keep each block well under 4 KB. See AGENTS.md, Linting.
       - name: Create and configure broker repo
         id: broker
         if: inputs.dry_run != true

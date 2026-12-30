@@ -192,7 +192,7 @@ test.describe('31 - Acceptance mode is not a question, and not deleted either', 
   test('Saving an edited assignment still writes acceptance_mode', async ({ page }) => {
     // buildDoc rebuilds the whole document, so a field with no control is a
     // field one careless refactor away from being deleted from every YAML -
-    // the same trap that silently retired invitation links (CLAUDE.md).
+    // the same trap that silently retired invitation links (LESSONS.md).
     const contentWrites = [];
     await openEditorFor(page, draftAssignment({ acceptance_mode: 'self-service' }), { contentWrites });
     await page.getByPlaceholder('e.g. Linux Processes 2026').fill('Existing Lab v2');

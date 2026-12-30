@@ -1,7 +1,7 @@
 // lib/github-login.mjs exists because of a real incident, and three of its four
 // exported functions were never named in a test.
 //
-// CLAUDE.md: "A GitHub login is compared and indexed lowercased -
+// AGENTS.md: "A GitHub login is compared and indexed lowercased -
 // lib/github-login.mjs, never a hand-written .toLowerCase(). The spelling a
 // lecturer types into a roster CSV and the one GitHub dispatches are the same
 // account; four indexes in report.mjs keyed the raw string and a single student

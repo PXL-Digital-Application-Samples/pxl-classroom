@@ -949,7 +949,7 @@ a:hover {
   text-decoration: none;
 }
 /* The ONE definition. AdminView and AssignmentDetailView each carried a scoped
-   copy of this, both setting the same 0.85rem, which is the fork CLAUDE.md
+   copy of this, both setting the same 0.85rem, which is the fork AGENTS.md
    forbids - two files to edit and two chances to drift. The smaller size is
    deliberate and stays: the crumb is a way back, the 1rem `.app-header-heading`
    beside it is where you are. */
@@ -1698,7 +1698,7 @@ a.export-dropdown-item:hover {
    SHARED VOCABULARY THAT WAS DECLARED NOWHERE.
 
    Each class below is written by two or more components, which is exactly the
-   case a scoped `<style>` cannot serve (CLAUDE.md: "If more than one component
+   case a scoped `<style>` cannot serve (AGENTS.md: "If more than one component
    uses a class, it belongs in style.css") - and none of them was declared at
    all, so every element wearing one rendered unstyled with no build error and
    no console warning. They came off the standing register in
@@ -1876,7 +1876,7 @@ td.col-repo, td.col-last-commit { white-space: nowrap; }
 
 /* A titled block inside a dialog. Scoped inside AssignmentDetailView until the
    dialogs using it became components - StudentActionsModal and FeedbackPrModal
-   both render one, and CLAUDE.md is explicit that a class more than one
+   both render one, and AGENTS.md is explicit that a class more than one
    component uses belongs here. */
 .modal-section {
   padding: var(--space-md);

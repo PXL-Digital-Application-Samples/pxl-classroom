@@ -233,7 +233,7 @@ test("with no domain check supplied, nothing is writable", () => {
 // ------------------------------------------------------------- applying it
 
 test("applying MERGES - it never rebuilds the row", () => {
-  // A document rebuilt field-by-field drops whatever nobody listed (CLAUDE.md).
+  // A document rebuilt field-by-field drops whatever nobody listed (AGENTS.md).
   const roster = { schema_version: 2, extra_key: "kept", students: [
     { github_login: "LowieSerneelsPXL", source: "promoted", class_group: "3A", team_slug: "alpha" },
   ] };

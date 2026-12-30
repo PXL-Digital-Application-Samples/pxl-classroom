@@ -2853,7 +2853,7 @@ const unnamedAddresses = computed(() =>
   (report.value?.students || []).filter((s) => s.claim_format_allowed === false).map((s) => s.github_login),
 )
 
-// Straight into the gesture, no await before the write (CLAUDE.md: Firefox
+// Straight into the gesture, no await before the write (AGENTS.md: Firefox
 // drops a clipboard write the engine no longer attributes to the click).
 function copyUnnamedLogins() {
   copyText(unnamedAddresses.value.map((l) => '@' + l).join(' ')).then((ok) => {
@@ -5102,7 +5102,7 @@ const actionGrading = computed(() => {
   const student = actionStudent.value
   if (!student) return null
   const login = String(student.github_login).toLowerCase()
-  // Read and no score is an answer, and which one is stored (CLAUDE.md, "No
+  // Read and no score is an answer, and which one is stored (AGENTS.md, "No
   // score" is several answers): said as the Grading tab says it, not as
   // "no score has been read", which was the dialog's word for all of them.
   const failed = (autogradeSummary.value?.failed || []).find((s) => String(s.login).toLowerCase() === login) || null
@@ -5721,7 +5721,7 @@ const actionHandIns = computed(() => {
 /**
  * Append override entries for one student and commit them. The document is
  * read FRESH and appended to - never rebuilt from what this screen holds - so
- * an extension granted on another tab survives (CLAUDE.md: merge, never
+ * an extension granted on another tab survives (AGENTS.md: merge, never
  * replace). Validated before it is written. Resolves true when it landed.
  */
 async function appendOverrides(student, entries, message) {

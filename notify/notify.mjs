@@ -113,7 +113,7 @@ export async function notifyEvent({ org, controlRepo, eventType, assignmentId, d
     // deduplicating anything and every repeat posted a fresh comment.
     //
     // ghAll, not a loop of my own: lib/gh.mjs already walks Link headers, and
-    // it carries the rate-limit retry policy CLAUDE.md keeps in one place.
+    // it carries the rate-limit retry policy AGENTS.md keeps in one place.
     let existing = null;
     try {
       const comments = await ghAll(

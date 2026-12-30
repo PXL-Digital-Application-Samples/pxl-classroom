@@ -183,7 +183,7 @@ function validate(assignmentId, login, id) {
 // and reads as no code at all (lib/team-join-code.mjs).
 //
 // NOT COUNTED against the student's attempts, unlike every other refusal that
-// depends on a secret (CLAUDE.md). The secret here is 28,629,151 codes guessed
+// depends on a secret (AGENTS.md). The secret here is 28,629,151 codes guessed
 // one public issue and one hub run at a time, under GitHub's limit on creating
 // content; the claim counter is the only counter, it is org-wide, and spending
 // it here would lock a student out of every assignment for a code a teammate

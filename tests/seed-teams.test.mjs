@@ -510,7 +510,7 @@ test("a roster row cannot carry a per-assignment mapping, and none is read", () 
   // can hold one - the read in `teamsFromRoster` was the last survivor of the
   // sweep that removed the same lookup from `acceptance/accept.mjs`, and this
   // test was what made it look alive. A fixture the app could never produce
-  // proves nothing (CLAUDE.md, "a mock that accepts anything tests nothing").
+  // proves nothing (AGENTS.md, "a mock that accepts anything tests nothing").
   const row = { student_number: "1", full_name: "A", github_login: "alice", team_slug: "alpha", teams: { "netw-2026": "exam-pair-1" } };
   assert.equal(validateAgainst("roster", { schema_version: 2, students: [row] }).valid, false);
 

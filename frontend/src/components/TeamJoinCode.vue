@@ -40,7 +40,7 @@ const props = defineProps({
 const copied = ref(false)
 
 // Synchronous inside the click: an await before the write loses the gesture
-// in Firefox (CLAUDE.md).
+// in Firefox (AGENTS.md).
 function copy() {
   copyText(formatJoinCode(props.code)).then((ok) => {
     if (ok) {

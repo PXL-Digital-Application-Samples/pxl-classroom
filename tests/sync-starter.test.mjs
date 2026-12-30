@@ -594,7 +594,7 @@ test("re-running the same sync adopts its pull request instead of opening anothe
 test("both executors walk the whole PR list before deciding to open one", () => {
   // One page is not the list, and here a missed marker is a duplicate pull
   // request rather than a visible error - so it fails silently, which is
-  // exactly the shape CLAUDE.md's pagination rule exists for.
+  // exactly the shape AGENTS.md's pagination rule exists for.
   const script = readFileSync(join(process.cwd(), "scripts/sync-starter.mjs"), "utf8");
   const cli = readFileSync(join(process.cwd(), "cli/src/commands/sync-starter.mjs"), "utf8");
 

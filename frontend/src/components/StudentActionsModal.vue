@@ -352,7 +352,7 @@
 // The VALIDATION stays in the parent, deliberately. "An extension must move the
 // deadline forward" needs the student's current effective deadline and the
 // assignment's, and lib/effective-deadline.mjs is the one thing allowed to
-// decide that (CLAUDE.md). A dialog that re-derived it would be the second
+// decide that (AGENTS.md). A dialog that re-derived it would be the second
 // implementation that rule exists to prevent.
 import { computed, reactive, ref } from 'vue'
 import Icon from './Icon.vue'

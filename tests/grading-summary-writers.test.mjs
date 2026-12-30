@@ -53,7 +53,7 @@ test("both writers commit only after the schema accepts the document", () => {
 
   // And the check has to sit BEFORE the write, or it is decoration.
   const at = (src, needle) => src.indexOf(needle);
-  // Both anchors must be found, or the comparison says nothing (CLAUDE.md, "a
+  // Both anchors must be found, or the comparison says nothing (AGENTS.md, "a
   // guard whose anchor was renamed checks nothing"): the summary's path is
   // `gradingSummaryPath`, never spelled here.
   const validated = at(cli, "validateAgainst(\"grading-summary\"");

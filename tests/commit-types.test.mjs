@@ -5,7 +5,7 @@
 // notes - and says so nowhere. `style:` was used four times in exactly that
 // state before this guard existed.
 //
-// There is no pull request on this repository (CLAUDE.md: commit and push to
+// There is no pull request on this repository (AGENTS.md: commit and push to
 // `main`), so `.husky/commit-msg` is the only gate a bad subject can meet. This
 // checks the gate agrees with the release configuration, in both directions,
 // by DERIVING one from the other rather than holding a third copy of the list.

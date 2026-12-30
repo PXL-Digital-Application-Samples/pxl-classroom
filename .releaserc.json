@@ -86,7 +86,7 @@
           "issue is a second one that has to be closed by hand afterwards.",
           "",
           "The same reasoning the acceptance path already follows: metadata is",
-          "silent, a comment is not (CLAUDE.md, 'a comment or a close EMAILS them')."
+          "silent, a comment is not (AGENTS.md, 'a comment or a close EMAILS them')."
         ],
         "successComment": false,
         "failComment": false,

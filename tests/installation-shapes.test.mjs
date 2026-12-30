@@ -14,7 +14,7 @@
 // owners with PAT" - never ran once. And the step after it can never work with
 // a lecturer's token at all. So an org owner whose /user/installations does not
 // list the org got "No PXL Classroom App installation found on this org" for an
-// org where it plainly was: a Tier 1 false negative, which CLAUDE.md already
+// org where it plainly was: a Tier 1 false negative, which LESSONS.md already
 // records as the thing that made the 2026-08-21 onboarding failure take hours.
 
 import { test } from "node:test";

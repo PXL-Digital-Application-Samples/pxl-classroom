@@ -156,7 +156,7 @@ export function loadOrgs(token, { force = false } = {}) {
 
 // org (normalized) -> true | false. Set by the page that READ the answer -
 // the control repository and control-repo-access.js - never assumed: a staff
-// surface is gated on demonstrated capability (CLAUDE.md). Absent is unknown,
+// surface is gated on demonstrated capability (AGENTS.md). Absent is unknown,
 // and unknown shows no tabs.
 export const staffIn = ref(new Map())
 

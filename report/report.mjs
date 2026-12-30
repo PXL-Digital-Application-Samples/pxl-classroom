@@ -791,7 +791,7 @@ async function main() {
       // Everything gated on the field being truthy was dead: the archive link
       // in the student table, `pxl-classroom download`, `pxl-classroom grade`,
       // and the export manifest. Same class as the `earned_points` bug already
-      // recorded in CLAUDE.md - a report field every consumer reads and nothing
+      // recorded in LESSONS.md - a report field every consumer reads and nothing
       // writes - and it survived for the same reason: the fixtures supplied it.
       preserved_sha: preservation?.source_sha ?? null,
       // Which archive repository holds it. Archives are per assignment now

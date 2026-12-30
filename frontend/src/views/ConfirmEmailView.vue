@@ -46,7 +46,7 @@
            This page once let a past deadline through, on the idea that the
            weeks after one are when the link is wanted, and so thanked a
            student over nothing (documentation audit, 2026-10-15). The link
-           rides the assignment's lifetime on purpose (CLAUDE.md, "a second
+           rides the assignment's lifetime on purpose (AGENTS.md, "a second
            door on one credential"): a link for later comes from an assignment
            still open. -->
       <div v-else-if="closedBecause" class="center-card fade-in">

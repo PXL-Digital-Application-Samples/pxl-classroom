@@ -54,7 +54,7 @@ export function watchedRun(run) {
  *
  * The alert said "failed after 46 minutes" over a run that took 31 seconds:
  * the number was how long ago it failed, taken when the watchdog happened to
- * look. A message no branch computed is a guess (CLAUDE.md).
+ * look. A message no branch computed is a guess (AGENTS.md).
  */
 export function ranFor(run) {
   const start = Date.parse(run?.run_started_at || run?.created_at);

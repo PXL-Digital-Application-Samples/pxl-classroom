@@ -2,7 +2,7 @@
 //
 // TWO CHECKS, AND THE SECOND ONE IS THE POINT. Regenerating and comparing
 // catches a stale file, but it is built from the same function as the
-// generator, so it validates its own bugs (CLAUDE.md: "a scripted transform
+// generator, so it validates its own bugs (AGENTS.md: "a scripted transform
 // must be verified by something that does not share its logic"). The property
 // sweep below reads the schema JSON itself and asks the emitted TEXT whether
 // each name is there, which is a path the generator has no part in.

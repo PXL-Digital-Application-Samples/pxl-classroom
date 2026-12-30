@@ -7,7 +7,7 @@
 // the files after every write, which takes the better part of a minute - so
 // after "Save", a move or a delete the table showed the old members, an emptied
 // team kept its member, and a deleted team kept its Delete button (testbed,
-// 2026-10-04). CLAUDE.md: write the source, then derive; a screen that shows
+// 2026-10-04). AGENTS.md: write the source, then derive; a screen that shows
 // the source does not wait for the derivation.
 //
 // So a row's name, members and maximum come from the file, and its repository,

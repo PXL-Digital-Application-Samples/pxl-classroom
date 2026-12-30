@@ -1,7 +1,7 @@
 # Dependabot version updates for the hub.
 #
 # These are the only pull requests this repository takes. Everything else is
-# committed straight to main (CLAUDE.md), but Dependabot can only deliver an
+# committed straight to main (AGENTS.md), but Dependabot can only deliver an
 # update as a pull request, so ci.yml runs its jobs on a pull request when
 # Dependabot opened it and on no other.
 #

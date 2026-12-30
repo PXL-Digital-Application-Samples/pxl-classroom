@@ -6,7 +6,7 @@
 //
 // preserve.mjs counts a missing snapshot_sha as an error, which would turn the
 // nightly amber for the whole cohort every night until the extension expires -
-// for the system honouring a lecturer's decision. That is CLAUDE.md's "an empty
+// for the system honouring a lecturer's decision. That is LESSONS.md's "an empty
 // population is not a failure" one level down.
 //
 // A missing snapshot with no deferral is still an error, and that is pinned here
@@ -159,7 +159,7 @@ test("A15: a reopened row with nothing frozen is not an error on every later pas
 //
 // Under `late_policy: block` a student who only pushed after the deadline has
 // nothing to preserve. One slacker used to make the run `partial` and turn the
-// nightly amber for the whole cohort - CLAUDE.md's "an empty population is not a
+// nightly amber for the whole cohort - LESSONS.md's "an empty population is not a
 // failure" one level down: it covered zero records, not zero submissions.
 
 const noSubmission = {

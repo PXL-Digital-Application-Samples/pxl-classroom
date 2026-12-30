@@ -13,7 +13,7 @@ import { join } from "node:path";
 // Imports the dep-free layout module, not lib/audit.mjs: setup-org.yml runs
 // this without `npm ci`, and audit.mjs pulls in the `yaml` package.
 import { CONTROL_SCAFFOLD_DIRS, SCAFFOLD_KEEPFILE } from "../lib/control-layout.mjs";
-// Safe here despite this script running with NO `npm ci` (CLAUDE.md):
+// Safe here despite this script running with NO `npm ci` (AGENTS.md):
 // lib/roster-entries.mjs imports nothing at all, so it adds no specifier -
 // bare or otherwise - to this entry point's graph.
 import { ROSTER_PATH } from "../lib/roster-entries.mjs";

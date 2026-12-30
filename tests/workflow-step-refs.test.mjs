@@ -4,7 +4,7 @@
 // GitHub evaluates `steps.typo.outcome` to '' rather than failing, so
 // `if: always() && steps.contorl.outcome == 'success'` is false for ever and
 // the step it guards never runs, green - a lock, a commit or a close that
-// silently stops happening (CLAUDE.md, "A step output is spelled three
+// silently stops happening (AGENTS.md, "A step output is spelled three
 // times"). Conditions that gate on a checkout having happened were added on
 // 2026-10-14 (TL-13 follow-up); this is what makes a misspelling one of them
 // an error instead of a missing deadline.

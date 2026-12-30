@@ -380,7 +380,7 @@ Full command list: [cli/README.md](cli/README.md).
 | [ADMIN.md](ADMIN.md) | Onboarding an organization, budgets, App permissions, incidents |
 | [INSTALL.md](INSTALL.md) | Standing up your own instance, once |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | How it works, in detail |
-| [CLAUDE.md](CLAUDE.md) | Working conventions for changing the code |
+| [AGENTS.md](AGENTS.md) | Working conventions for changing the code |
 | [DESIGN.md](DESIGN.md) | The UI design system and its rules |
 | [MANUAL.md](MANUAL.md) | The in-app help; read inside the web app |
 | [LESSONS.md](LESSONS.md) | What broke, and what it cost |

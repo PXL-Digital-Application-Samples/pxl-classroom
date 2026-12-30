@@ -5,7 +5,7 @@
 // (`.releaserc.json`, `.github/workflows/release.yml`), so a malformed one is
 // not a style slip: `fixed: …` instead of `fix: …` releases nothing, appears in
 // no release notes, and says so nowhere. There is no pull request on this
-// repository to catch it either - CLAUDE.md is commit-and-push to `main` - so
+// repository to catch it either - AGENTS.md is commit-and-push to `main` - so
 // the `commit-msg` hook is the only place it can be caught at all.
 //
 // THE TYPES COME OUT OF `.releaserc.json`. Spelling them again here is the

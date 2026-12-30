@@ -123,7 +123,7 @@ async function main() {
   // published for them (keepPrevious), with why.
   const kept = [];
 
-  // ONE ORGANIZATION MUST NOT STOP EVERY OTHER ONE'S STUDENT PAGES (CLAUDE.md).
+  // ONE ORGANIZATION MUST NOT STOP EVERY OTHER ONE'S STUDENT PAGES (AGENTS.md).
   // An org that cannot be read used to fail the whole deploy, so a single
   // org's lasting fault - its owner leaving the control repository out of the
   // App's repository access is the likely one, and it has happened - froze the

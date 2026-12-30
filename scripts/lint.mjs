@@ -126,7 +126,7 @@ function run(label, command, args, opts = {}) {
         "       This is almost certainly a `run:` block whose script exceeds ~4 KB.\n" +
           "       Split the step - platform-neutral, and the blocks read better anyway.\n" +
           "       A Windows-only workaround would reintroduce the local-vs-CI drift\n" +
-          "       this script exists to end. See CLAUDE.md, Linting."
+          "       this script exists to end. See AGENTS.md, Linting."
       );
     }
     results.push({ label, ok: false });

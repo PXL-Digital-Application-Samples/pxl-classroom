@@ -839,7 +839,7 @@ const assignmentTitle = computed(() => props.assignment?.title || props.assignme
 
 // The confirm-email link is minted with the invitation, at publish; a draft
 // has none. Read from the assignment, never fetched in the click: a copy after
-// an `await` is refused by Firefox (CLAUDE.md, the clipboard rule).
+// an `await` is refused by Firefox (AGENTS.md, the clipboard rule).
 const confirmLink = computed(() => {
   if (props.assignment?.state !== 'published') return null
   const secret = linkSecretFrom(props.assignment)

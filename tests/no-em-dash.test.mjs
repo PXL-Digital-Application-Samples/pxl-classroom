@@ -23,9 +23,8 @@ test("no top-level document contains an em dash", () => {
     const lines = text.split("\n");
     lines.forEach((line, i) => {
       // INLINE CODE IS EXEMPT, because the rule has to be able to name the
-      // character it forbids - CLAUDE.md quotes it three times in one sentence,
-      // and a guard that cannot survive its own rule being written down is a
-      // guard somebody deletes.
+      // character it forbids, and a guard that cannot survive its own rule
+      // being written down is a guard somebody deletes.
       const prose = line.replace(/`[^`]*`/g, "");
       // BOTH CHARACTERS. The em dash is the one people mean, and the en dash
       // arrived separately in numeric ranges - `16-24px`, `20-30s`, `6.1-6.3` -
@@ -71,7 +70,7 @@ test("the guard can actually fail - it is reading the files", () => {
   // the mutation check on the reader, not on the rule.
   const docs = readdirSync(root).filter((f) => f.endsWith(".md"));
   assert.ok(docs.length >= 10, `expected the project's documents, found ${docs.length}`);
-  assert.ok(docs.includes("CLAUDE.md") && docs.includes("LESSONS.md"));
+  assert.ok(docs.includes("AGENTS.md") && docs.includes("LESSONS.md"));
   // And it would notice either one if it were there.
   assert.ok("a — b".includes("—"));
   assert.ok("16–24px".includes("–"));

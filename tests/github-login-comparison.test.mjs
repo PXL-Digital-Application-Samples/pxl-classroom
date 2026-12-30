@@ -1,6 +1,6 @@
 // A GitHub login is case-insensitive, and comparing one with `===` is not.
 //
-// CLAUDE.md states the rule - "A GitHub login is compared and indexed
+// AGENTS.md states the rule - "A GitHub login is compared and indexed
 // lowercased - lib/github-login.mjs, never a hand-written .toLowerCase()" -
 // and nothing enforced it. Three raw `===` comparisons were live when this was
 // written, each failing silently in a different way:

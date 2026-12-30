@@ -679,7 +679,7 @@ let dashGeneration = 0
 // repo, open Actions, pick the workflow, choose a branch and type their own org
 // name into a form field. Dispatch it for them, then watch for the outcome we
 // actually care about - the control repository existing - and advance by
-// itself. Never fire-and-forget (CLAUDE.md).
+// itself. Never fire-and-forget (AGENTS.md).
 const SETUP_POLL_MS = 5000
 const SETUP_TIMEOUT_MS = 4 * 60 * 1000
 

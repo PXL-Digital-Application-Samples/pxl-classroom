@@ -49,7 +49,7 @@ export default [
       // linting it reports every file twice - and under the wrong config, since
       // the per-directory overrides below are anchored at the repo root. CI
       // never has one, so this only ever shows up locally, where `npm run lint`
-      // is the command CLAUDE.md says to trust.
+      // is the command AGENTS.md says to trust.
       '.claude/**',
     ],
   },

@@ -1,7 +1,7 @@
 // Write a per-student repository record into a control-repo checkout, then
 // validate against schemas/repository-record.schema.json before flushing to
 // disk. Replaces an inline heredoc in acceptance-handler.yml / retry-acceptance.yml
-// (CLAUDE.md: no `node -e` / large heredocs in workflow YAML).
+// (AGENTS.md: no `node -e` / large heredocs in workflow YAML).
 //
 // `--team-only` stamps the team manifest and writes NO per-student record. It is
 // for provisioning that failed AFTER the team's repository existed: the student

@@ -11,7 +11,7 @@
 //   1. a lagging installation is not reported (the feature silently does
 //      nothing on that org), and
 //   2. "everyone has approved" is printed off a TRUNCATED read - the exact
-//      one-page-is-not-the-list shape CLAUDE.md warns about, and the worst
+//      one-page-is-not-the-list shape AGENTS.md warns about, and the worst
 //      possible answer because it is a confident all-clear.
 
 import { test } from "node:test";
@@ -168,7 +168,7 @@ test("gaps: a real org-level gap survives alongside account-level noise", () => 
 
 test("gaps: every name in ACCOUNT_LEVEL_PERMISSIONS is actually ignored", () => {
   // Asserts the list is wired in, not merely exported - the sampling trap from
-  // CLAUDE.md: a test can pass because it never reached the case it names.
+  // LESSONS.md: a test can pass because it never reached the case it names.
   assert.ok(ACCOUNT_LEVEL_PERMISSIONS.includes("plan"));
   assert.ok(ACCOUNT_LEVEL_PERMISSIONS.includes("starring"));
   const declared = Object.fromEntries(ACCOUNT_LEVEL_PERMISSIONS.map((p) => [p, "write"]));

@@ -1,7 +1,7 @@
 // The countdown had two byte-identical copies (AssignmentView and
 // GroupAcceptanceCard) before WS5 needed a third for the Admin Panel's cohort
 // card. One implementation now, in frontend/src/lib/format.js - the same rule
-// CLAUDE.md applies to lib/effective-deadline.mjs and lib/invite-token-format.mjs.
+// AGENTS.md applies to lib/effective-deadline.mjs and lib/invite-token-format.mjs.
 //
 // The two audiences read the same number differently: a student is told the
 // window "Closes in 6d 23h", a lecturer that the deadline is "6d 23h" away, so

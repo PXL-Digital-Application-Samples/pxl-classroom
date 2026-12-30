@@ -5518,7 +5518,7 @@ function retiredStudents(reportJson) {
  *
  * ORDER MATTERS, and it is broker-first. The nightly finds work by walking
  * `assignments/`, so an assignment removed while its broker still stands is a
- * public repository nothing will ever close or clean - CLAUDE.md's rule that
+ * public repository nothing will ever close or clean - AGENTS.md's rule that
  * whatever `publish` switches on, something has to switch off. Deleting the
  * broker first fails in the safe direction: an assignment that still exists
  * with no broker is closed anyway.

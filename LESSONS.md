@@ -1,12 +1,15 @@
 # Lessons
 
-Why the rules in [CLAUDE.md](CLAUDE.md) exist: what broke, how it was found, what
-was measured. Nothing here is a rule of its own - every entry is the story behind
-a rule, and the rule is the authority.
+Why the rules in [AGENTS.md](AGENTS.md) exist: what broke, how it was found, what
+was measured, and which tests hold the rule. Nothing here is a rule of its own -
+every entry is the story behind a rule, and the rule is the authority. Entries
+older than 2026-12-30 say `CLAUDE.md`, which was the rules file until then.
 
 This file is **not** loaded into every session, which is the point: the rules are
 short enough to be read every time, and the reasoning is one click away when a rule
 is about to be changed. Kept because a rule whose reason is lost gets argued away.
+The last section holds what the rules file itself explained until 2026-12-30 and no
+entry above told; search for a rule's wording and read both.
 
 **Review ids.** Comments, tests and these documents cite findings as `R7-3`, `P2-34`, `LD4` and the like. They are rows of `REVIEW-TRACKER.md`, the log of the reviews of 2026-10-14 to 2026-10-17, removed once every row was closed and every decision in it was written where it stays. It is still in the history: `git show d35cd6c:REVIEW-TRACKER.md`.
 
@@ -3163,3 +3166,451 @@ A refused dispatch now asks GitHub two more questions, who is signed in and whet
 Three checks judged the address and none of them was the one that would store it. The question "can this be saved?" was answered by the schema alone, last, after the repository existed. `emailStorable` (`lib/normalize-email.mjs`) is now asked first, everywhere an address enters: the student's card as it is typed, the hub before anything is created (`rejected:claim-format` where an address is required, nothing recorded where it is optional, not counted because the rule is public), a confirmation, the lecturer's correction in Progress and the roster import. A binding holding one fails `bindingMeetsRules`, so it is asked again. A Retry without a new address goes through without one where none is required; where one is, the first version refused it with what to do, and the user asked that the student be let in with nobody pressing anything. The hub took that binding and made the repository, so the record was lost to our own check: the Retry's proof of an earlier admission (`lib/earlier-admission.mjs`), which the nightly's own Retry carries, covers a binding no record can store as it covers one that was lost, writing no address. The pattern is copied from ajv-formats rather than imported, because the module runs with no `npm ci`, and `tests/email-storable.test.mjs` compares it with the library's own and runs a corpus through both, so a library update cannot move one without the other.
 
 Asked whether this was the only place, the answer was that the address was only the field that happened to fail: `accept.mjs` wrote the acceptance record, the claim binding and the team file without asking any schema, and the first check of any of them was the status update in `record-acceptance.sh`, after provisioning. Any field the schema refused would have done the same. Every document `accept.mjs` saves is now judged before the push (`judgeWrite`, `lib/record-write-check.mjs`): a new document that fails is a red `fail:invalid-record` with nothing created, and an existing one may not be made invalid. Team and claim files had never been checked on the hub, so one already invalid on disk is written again with a warning rather than refused; the existing suite proved that case real, by joining students to fixture team files written without `created_at` before anyone had noticed they were invalid. An audit of every typed input against the schema it lands in was run the same day, and found the same shape in seven more places. A repository name was never checked against GitHub's 100 characters: the editor checked a pattern's placeholders, the student page and the Teams tab let any team name through, and the hub learned of a name GitHub refuses from GitHub, at provisioning, after the student's place was counted (no live pattern was affected: the worst of 113 across 38 organizations makes 99). A team name of only letters such as `é` or emoji made no slug, and the page's button simply stayed grey. A student number with a space was taken by the roster and then refused by every assignment that picked the student, at save, as a raw pattern. A roster's team columns were copied by Copy teams into team files nothing checked. Fill in emails refused a whole batch over one commit address with an `ö`. The CSV import committed a merged roster no schema had seen. And seven writes in the Admin Panel (a state change, the capacity bump, an address set in Progress, a reopen's record, the feedback records, two dashboard repairs) committed a document no schema had seen. Each is now asked where it is typed, by the rule of where it is stored, read out of that schema by a test; the page and the hub share one slugify, which they had spelled twice; and the panel's writes ask the same verdict the hub does (`lib/write-verdict.mjs`).
+
+## As the instruction file stated them, until 2026-12-30
+
+Until 2026-12-30 the instruction file loaded at every session (then `CLAUDE.md`, now [AGENTS.md](AGENTS.md)) carried each rule with its explanation. When it was cut to the rules alone, every sentence of that explanation that no entry above already told was moved here, under the rule's own wording, as it stood. Read it together with the entry above that tells the same rule's story.
+
+### `beta` is the other exception: the SPA's channel in production.
+
+*(Git)* It exists while there is something to test, is merged into `main` and deleted after, and the channel is **off** unless the repository variable `BETA_CHANNEL` is `on` (off since 2026-10-07: a failed beta build failed every production deploy run, and the watchdog read those as failed student pages). Its code never runs in a job that holds a credential, its `schemas/` must equal `main`'s or it does not publish, and every link it hands out points at production. `tests/beta-channel.test.mjs`.
+
+### A commit pushed to someone else's pull request becomes a `Co-authored-by` trailer when it is squash-merged.
+
+*(Git)* The trailer does not exist until the merge, so the history check sees it only on `main`, where it is permanent: `e20beec` credits `tom.cool@pxl.be` that way and is excused by name.
+
+### Read CI after every push.
+
+*(Git)* One fixture crossing two spellings of a login kept CI red for a day and a half, through every push and every Dependabot pull request, and nobody looked (R7-27).
+
+### No backticks in a double-quoted `git commit -m`.
+
+*(Git)* The shell substitutes them before git sees the string and the fragment vanishes silently; `main` blocks force-push so it cannot be amended. Use single quotes for any `-m` containing a backtick, `$` or `!`.
+
+### A commit subject is an input to the release, and `.husky/commit-msg` now enforces it.
+
+*(Git)* The version and the release notes are derived from these subjects, so `fixed:` instead of `fix:` releases nothing and appears in no notes - silently, and with no pull request anywhere to catch it. The allowed types are **read out of `.releaserc.json`** by `commitlint.config.js`, never listed twice: a type the hook admits that the release config has no opinion about is a commit that vanishes. `style` sat in exactly that state, used four times and declared nowhere. `tests/commit-types.test.mjs` checks both directions and the history.
+
+### A feature gets its own `feat:` commit, with a scope, and never rides inside a batch.
+
+*(Git)* The notes are one line per commit, written from its subject alone, so a capability inside `fix: third review batch, ...` is in no Features list, and two features in one `feat:` share a line where neither can be found.
+
+### The typecheck is a gate, and it knows the schema field names.
+
+*(Linting)* `lib/types.d.mts` is GENERATED from `schemas/` by `npm run types` - never hand-written, because a document's fields in two places is the defect this repository has recorded most often. It was wired into lint on 2026-09-18, the day its count reached zero: ungated it had drifted by four findings in one afternoon, and it had two live defects waiting in it.
+
+### ARCHITECTURE.md, RUNBOOK.md, ADMIN.md and INSTALL.md describe the system as it IS.
+
+*(Documentation)* A past incident belongs in LESSONS.md, never in them.
+
+### The operational docs are split by audience, and a procedure goes where its reader is.
+
+*(Documentation)* `RUNBOOK.md` is the lecturer's (publishing, deadlines, grading, a student who is stuck); `ADMIN.md` is the administrator's (onboarding an org, budgets, App permissions, incidents); `INSTALL.md` is the one-time institutional setup. A procedure filed under the wrong audience is invisible - "Invitation Exposure is failing" sat inside the *Claim keypair* setup subsection for months.
+
+### Section numbers are a public API - count the references before renumbering one.
+
+*(Documentation)* Sweep on an exact string, then verify against the headings the documents actually declare.
+
+### No em dashes, and no en dashes either.
+
+*(Documentation)* Use a spaced hyphen, a comma, a colon or parentheses. The prose here already used ` - ` far more often, so the two were mixed on the same page and often in the same paragraph; 764 were replaced in one pass on 2026-09-09. Both characters, because the en dash arrived separately in numeric ranges (`16-24px`, `20-30s`, `§6.1-§6.3`) where it is typographically correct and still not what this project writes: one rule with no exception is easier to hold than a right one needing judgement at every use. `tests/no-em-dash.test.mjs` covers the top-level documents and exempts inline code, so a rule can quote the character it forbids. The SPA's dash glyph is exempt and is not prose: it is what a table cell shows for "no value" (`{{ s.student_number || '-' }}`), and DESIGN.md §1.7 is the rule about those.
+
+### Do not add top-level planning, progress or review documents - the project stopped using them.
+
+*(Documentation)* `OPEN-ITEMS.md` is the one exception and is not a plan: it is a standing register of known infrastructure gaps, every entry carrying the command that says whether it is still open. It is the to-do list for that work, decided items are built from it, and it is deleted in the commit that merges `beta` into `main` - so `main` never carries it. **A review's own tracker is the third, and lives only while that review does**: `REVIEW-TRACKER.md`, one row per finding with its status and decision. stay in comments; the last one is `git show d35cd6c:REVIEW-TRACKER.md`.
+
+### The student authored the acceptance issue, so a comment or a close EMAILS them.
+
+*(Credentials and workflow safety)* Metadata is silent, a label cannot be applied without write access, and labelling a locked issue works where commenting returned 403.
+
+### A `client_payload` address is validated on the WRITE path too.
+
+*(Credentials and workflow safety)* `broker_repo` is `owner/repo` and the owner must equal the dispatched org - `lib/broker-issue-target.mjs`, never a hand-rolled `split("/")`. The read path had the check for months while the hub's `issues: write`-on-every-org token wrote to whatever a dispatch named.
+
+### Hub credentials only run from `main`.
+
+*(Credentials and workflow safety)* Every job reading `PXL_APP_PRIVATE_KEY`, `PXL_INVITE_SIGNING_KEY`, `PXL_CLAIM_PRIVATE_KEY` or `PXL_BROKER_PRIVATE_KEY` declares `environment: provisioning`.
+
+### What a signed request ASKS FOR must be inside the signature.
+
+*(Credentials and workflow safety)* `lib/acceptance-signature.mjs`, `tests/confirm-purpose.test.mjs`.
+
+### A check that runs on the credential holder's side does not bind the credential holder.
+
+*(Credentials and workflow safety)* The acceptance signature is verified on the *broker*, so whoever holds the broker App key skips it by dispatching straight to the hub - and `client_payload.org` is bound to nothing, so the forged acceptance lands in whatever organization the payload names. Three documents stated the opposite, one of them describing a hub-side check that has never existed. Before writing down that something is gated, ask **who runs the gate and whether this attacker is upstream of it**.
+
+### A second door on one credential inherits that credential's lifetime, or it needs its own - and its own is the one nobody closes.
+
+*(Credentials and workflow safety)* Pay the cost that comes with it - there must be a live assignment to carry a link - and write it down rather than engineering it away.
+
+### An App installation token lives for an hour, so a job that waits longer than that outlives its credential - and the failure lands at the moment it acts.
+
+*(Credentials and workflow safety)* **Its install is retried, and a wait never sleeps across the instant** (`./install`, one composite action for every job of its path): a registry blip failed `npm ci` before any code ran, and a growing backoff would sleep through the deadline it exists for.
+
+### A workflow every acceptance dispatches lets a running run finish; anything else that can wait sets `cancel-in-progress: true`.
+
+*(Credentials and workflow safety)* **And a screen never waits on either**: the Progress table lists students from their acceptance records, not from the rebuilt report (`lib/unreported-acceptances.mjs`), as the Teams tab lists teams from their files.
+
+### Every action is pinned to a SHA.
+
+*(Credentials and workflow safety)* App tokens are minted with `client-id`, never `app-id`.
+
+### Every job names `RUNNER_IMAGE` (`lib/runner-image.mjs`), never `ubuntu-latest`.
+
+*(Credentials and workflow safety)* `tests/runner-image.test.mjs`.
+
+### Every App token asks for exactly its row in `lib/app-token-scopes.mjs`.
+
+*(Credentials and workflow safety)* A new token step fails `tests/app-token-scopes.test.mjs` until its scope is decided there; a row may keep every repository only with a `reason`, and never every permission. The test proves the YAML and the table agree, never that a list is enough: a missing permission is a 403 at the moment of use, some of these jobs run only at a deadline, and several fail QUIETLY - a label step under `continue-on-error`, a rulesets 403 that `accept.mjs` reads as the free plan, a lock that degrades to demotion and still reports `locked`, and the acceptance token reading a team's commits with Metadata alone, which answered 403 for every filled repository, read as "could not be read", so no emptied team was ever removed (found by review 2026-10-14, a week after the feature shipped).
+
+### The broker template's action pins must equal the hub's.
+
+*(Credentials and workflow safety)* Both directory lists are derived from the tracked files, so a new composite action or package cannot go unwatched.
+
+### Credentials never appear in a git command line or a remote URL.
+
+*(Credentials and workflow safety)* Use `http.<host>/.extraheader`, and unset it in a `trap … EXIT` - `git config` writes the header into `.git/config` exactly as an embedded credential would, so the on-disk copy is the residual and the step that dies mid-push must not be the one that leaves it behind.
+
+### Every git command that writes a commit names its identity, and `rebase`, `cherry-pick`, `merge` and `pull --rebase` write commits.
+
+*(Credentials and workflow safety)* `acceptance/reserve.mjs` committed with `-c user.name=...` and replayed with a bare `git rebase`, which failed "Committer identity unknown" on every runner, every time, so every refused push decided the acceptance again from scratch; in a lab accepting at once one student went round 24 times for fifteen minutes and was cut off with nothing saved (PXL-2TIN-DevOps-2627, 2026-11-13). No test showed it because the race fixture gave every checkout an identity of its own, which a workflow's checkout never has; the acceptance race tests now run their scripts with the identity blanked (`tests/fixtures/control-remote.mjs`). A fixture that sets up what production lacks tests a different program.
+
+### A value written to two places is set in the second from what the first ENDED UP holding, never from what this run decided.
+
+*(Credentials and workflow safety)* `tests/match-broker-invite.test.mjs`, `tests/merge-broker-reopened.test.mjs`.
+
+### Anything that can run twice, or late, is idempotent - and a retry is a policy, not a loop.
+
+*(Rules that keep being rediscovered)* Before adding a retry, a re-run or a fallback that may act hours after it was meant to, show that the operation and everything after it does nothing more the second time, and nothing wrong late: the sentinel's install may now start its watch after the instant, which is safe only because the stop plans from what GitHub says then and the lock keeps the first lock time. Then the retry itself: only what a retry can fix (a network or registry error, never the project's own failure, which goes red at once), capped backoff with jitter, a time limit per try, a hard stop tied to what it serves (no wait across a deadline), and every try and the giving up said in the log.
+
+### A list read when a job was QUEUED is not the list at the moment it acts, and a concurrency group is not a queue.
+
+*(Rules that keep being rediscovered)* GitHub keeps **one** pending job per group and the newest arrival cancels the one before it, so what survives in the queue is whatever arrived last, never whatever knows the most - and it starts after the running job, which for a sentinel is after the instant. Both are re-read every poll now, through the same predicate arming uses (`sentinelInstant`, `lib/sentinel-window.mjs`) **And the instant is credited only to a repository the stopping watch sampled** (`sentinelSampledRepos`): one whose record arrived after the stop was never covered, whatever its `created_at` says. and lockdown the overrides too; a student whose deadline is still ahead is deferred and let out of the stop (`releaseStop`, `lib/stop-release.mjs`), and a move the queue saw first is released by the publish the save dispatches (`scripts/release-stale-stop.mjs`). `tests/lockdown-late-changes.test.mjs`, `tests/release-stale-stop.test.mjs`.
+
+### Correctness never waits on a GitHub concurrency group, and a run GitHub never starts must block nobody.
+
+*(Rules that keep being rediscovered)* Acceptance has no group now: a decision is saved before anything is provisioned, by a push GitHub refuses when another run saved first, and made again when that run changed one of its inputs (`acceptance/reserve.mjs`, `lib/acceptance-reservation.mjs`) - **including a decision that saves nothing**, which pushes nothing and so is never refused: a refusal read the checkout too, and one made on a stale copy was final until it asked the branch again; a student's attempts are ordered by issue number, so a late one is `superseded`. `tests/acceptance-race.test.mjs` runs the real pipeline concurrently against a git remote that refuses pushes; `tests/live/acceptance-race.mjs` does it on the testbed.
+
+### A login is a label on an account, and the label can change or pass to someone else.
+
+*(Rules that keep being rediscovered)* `github_id` is the account: `lib/login-rename.mjs` moves one account's records, never one name's, every field a schema declares is followed or listed with a reason (`LEFT_AS_WRITTEN`, `tests/login-rename.test.mjs`), and the repository keeps its name. A 404 about a name says nothing about access, a stored login under another id or a repository another record names is somebody else (`rejected:login-reused`), and an attempt's login is only what it was when the attempt was made, so GitHub is asked before anything moves. `tests/login-rename-accept.test.mjs`, `tests/lockdown-renamed-student.test.mjs`, `tests/e2e/118`.
+
+### The GitHub API version is `GITHUB_API_VERSION` (`lib/github-api-version.mjs`), never a date in a header.
+
+*(Rules that keep being rediscovered)* A move is compared first - the routes this project calls, under both versions (done by hand for 2026-03-10; no probe repeats it) - and proven with `tests/live/drill.mjs` and `smoke.mjs` the moment it lands. The sign-in's own reads and a few one-off fetches send none either. A workflow cannot import it, so a step running `gh api` or github-script declares `GITHUB_API_VERSION` in its `env:` - `gh api -H "X-GitHub-Api-Version: ${GITHUB_API_VERSION}"`, and the one-line hook as a script's first line - held equal to the constant by the test.
+
+### A deployment.yml value is read, never re-spelled.
+
+*(Rules that keep being rediscovered)* JavaScript imports `#deployment`; YAML cannot, so `tests/deployment-literals.test.mjs` checks the workflows and the CORS Worker against it.
+
+### Whatever `publish` switches on, something has to switch off.
+
+*(Rules that keep being rediscovered)* **And the switch must not be flipped back by accident:** a re-publish of a finished assignment reopened the door and restored the key, silently, and two of fourteen live brokers were in that state when a template update re-published them on 2026-10-02. **And a door reopened that way is closed again** (2026-10-16, R7-4): every publish marks the broker on (`broker-reopened.json`, `scripts/mark-broker-reopened.mjs` - every one since R7-21, because a close the finalize had not committed yet was invisible to the publish's checkout; two publishes at once merge it to the later time, `scripts/merge-broker-reopened.mjs`, a merge driver the publish registers for its own checkout, because both wrote it and the second push failed red, 2026-11-15), and once the deadline in force has passed the queue owes it a `close_only` entry that runs the broker close and its commit and nothing else. `tests/close-only.test.mjs`.
+
+### What a failure will restore is recorded before anything can fail, and an unknown is not a default.
+
+*(Rules that keep being rediscovered)* `tests/finished-assignment.test.mjs`, `tests/e2e/98`.
+
+### The hub reads the document when it is committed; the student reads the card the last regeneration wrote.
+
+*(Rules that keep being rediscovered)* A save that publishes does not also regenerate, because the publish does (`publishedSaveWorkflow`, `writeReachesStudentPage`, `tests/e2e/74`).
+
+### One organization's failure must not skip another organization's work.
+
+*(Rules that keep being rediscovered)* And a count that is missing an org is not a count: the nightly may disable itself only when `complete` (`scripts/aggregate-finalizable.mjs`) The same holds one level down: a step with no `if:` inherits every earlier failure in its job, so every finalize step after collect decides explicitly - `2. **The Pages deploy is one org's work too:** an org it cannot read keeps the pages the previous deployment published for it while every other org updates, and is alerted (`keepPrevious`, `scripts/report-kept-orgs.mjs`); it no longer fails the deploy for all of them, and it never publishes an org half-read. **And a fix that turns a failure into a success has to tell everything that reads success**: a deploy that kept an org is green, so the watchdog read it as up to date and one 502 left a new assignment off the site; the run says so now (`lib/pages-kept.mjs`).
+
+### A setting that breaks every acceptance is asked about where a lecturer acts, not only where an operator might look - and what exists at a name is not a reuse unless something is in it.
+
+*(Rules that keep being rediscovered)* And each failure left an EMPTY repository that a retry would have handed back as `reused` with no starter code: that leftover is removed and generated again (`emptyFromCommits`, on GitHub's own 409, never on size). What tells them apart is the record, never the repository: only a student with a prior acceptance here that was not a reuse (a failed attempt writes one), or a team whose manifest names the repository, has a leftover (`leftoverOfOwnAttempt`, `lib/existing-repo.mjs`). `tests/publish-preflight-access.test.mjs`, `tests/provision-empty-repo.test.mjs`.
+
+### What is created first and recorded last can be lost in between - so the failure of the record is reported, and something looks for the orphan from the other side.
+
+*(Rules that keep being rediscovered)* The record push retries fifteen times now, its failure posts a notice naming the student, and the nightly reports any repository generated from an assignment's template that no record names (`lib/unrecorded-repos.mjs`) - a full-history copy, which names no template, by its root commit (`copiedFrom`). **Only what a lecturer can act on**: not one created before its assignment opened (`splitByOpening`: last year's, which `portfolio-{github_login}` builds on - 391 candidates in one org buried the rest), and not a team-shaped one nobody can open with nothing in it (`emptyLeftover`, every read answered). **Where the student asked - their own acceptance record for that assignment, from the last week - it presses Retry for them** (`autoRetryable`, `scripts/dispatch-auto-retry.mjs`, at most five a night, with the hub's `GITHUB_TOKEN`, the one `[bot]` `retry-acceptance.yml` lets through), because a lost write after a student's own attempt is ours to finish and nobody else should have to notice it (decided 2026-11-14) - **but never for a student whose repository record names another repository** (`heldElsewhere`): Retry hands that one back, says "accepted", and the found one is pressed again every night for a week (a renamed student with two repositories, 2026-11-21..23); the Organization page offers no Retry for that line either and names the recorded repository, rather than "Added since" (`unrecordedLineHeldBy`). The lecturer presses Retry for the rest - in the notice, beside the repository (`unrecordedNoticeLine` / `parseUnrecordedLines` are the one format the nightly writes and the page reads), because "press Retry on the assignment page" pointed at a row such a student does not have. `tests/unrecorded-repos.test.mjs`, `tests/e2e/107`. `tests/earlier-admission.test.mjs`, `tests/retry-outcome.test.mjs`.
+
+### Whether GitHub Actions can run on a broker is one judge, `actionsAllowedFinding` (`lib/audit.mjs`), asked by publish (refuses), the weekly check, System Health and the CLI audit - and the symptom is asked as well, because the settings may be unreadable.
+
+*(Rules that keep being rediscovered)* `brokerNeverRan` (`lib/broker-never-ran.mjs`, an empty run list read whole) A step the page keeps waiting on is in `STILL_COMING_STEPS`, one list for both acceptance pages: each had its own copy, and the new step fell to the timeout screen on the first test. `tests/actions-allowed.test.mjs`, `tests/e2e/92`.
+
+### The submission branch is the template's default branch, because that is the only branch a student repository gets.
+
+*(Rules that keep being rediscovered)* `tests/template-source.test.mjs`, `tests/e2e/75`. **And provisioning reads the branch off the repository after the copy, never off the generate response**, which is written while the copy is empty and names the organization's default: the feedback baseline read `main` on a `master` template and no student had one (`currentDefaultBranch`, `tests/provision-feedback-baseline.test.mjs`).
+
+### A staff surface is gated on demonstrated capability, never on visibility - and on capability in THAT organization.
+
+*(Rules that keep being rediscovered)* `tests/control-repo-access.test.mjs`, `tests/dashboard-authorization.test.mjs`, `tests/e2e/58`.
+
+### A control a person needs at the moment of a mistake goes where the mistake is seen.
+
+*(Rules that keep being rediscovered)* And what a switch leaves behind is cleaned up when nothing is lost: a team left empty whose repository holds nothing a person pushed is removed with it (`repoTouched`, `lib/untouched-repo.mjs` - a push log of the App alone that reaches back to the creation (`logReachesCreation`: GitHub does not say how long it keeps the log, and a push that fell off its start would read as nobody), or otherwise GitHub's generated commit and verified bot commits only; a failed read keeps it. `tests/untouched-repo.test.mjs`, `tests/provision-team-switch.test.mjs`. The lecturer's own fix for a misnamed team is **Rename team** in Manage, offered only while nobody in it has accepted (`lib/team-rename.mjs`): name and slug, and so the repository it will get, change in one commit, after reading the records again at the click - the page's idea of who accepted is as old as the page. `tests/team-rename.test.mjs`, `tests/e2e/108`.
+
+### "No score" is several answers, and a failed row stores which.
+
+*(Rules that keep being rediscovered)* **"No score" is several answers, and a failed row stores which** (`kind`: `not-handed-in`, `late`, `no-result`, `running`, `lib/grade-cohort.mjs` `FAILED_KINDS`). A run still going is `running`, from the `status` already in the check-run read (`unscoredRun`, `lib/check-run-score.mjs`, the one wording for the grader, the dispatched-run reader and the CLI): "was never completed" told a lecturer a 50-minute cloud exam run 20 minutes in had been abandoned. Every grader writes it; a row older than the field is read by `failedKind` from the sentences the same module writes, tested by feeding it the builder's own output. Missing work is grey until that student's deadline and red after (`pastDeadline`, both tabs), and a graded run's conclusion is never shown beside its score: `failure` only means a check failed. `tests/grading-rows.test.mjs`.
+
+### A run is filed under the ref it ran on, not the commit it checked out.
+
+*(Rules that keep being rediscovered)* The rules never read a dispatched run (`withoutDispatchedRuns`, every commit-result reader); a chosen commit graded that way stores `run_id` and is read from that run, accepted only when its title names the commit (`lib/grade-dispatch.mjs`, `tests/live/grade-dispatch.mjs`). A student can press it, so every reader lists `filter=all` and reads the push's attempt or one a person off the repository started (`countedGradingRun`, `lib/grading-attempt.mjs`, `tests/live/rerun-attempts.mjs`).
+
+### A JSON Schema `default` is a WRITER, so a tri-state field may not have one.
+
+*(Rules that keep being rediscovered)* `lib/validate.mjs` runs Ajv with `useDefaults: true`, which **mutates the document being validated** and fills the field in - so validating writes an answer nobody gave. Harmless where the default is what every reader already assumes for an absent field (`assignment_type: individual`); a defect wherever absent and the default are *different* answers.
+
+### A schema field spelled wrong compares as a constant.
+
+*(Rules that keep being rediscovered)* is `undefined` on every row and `!== 'x'` is always true - which counted a whole roster as having accepted.
+
+### When one name is spelled in two files, a test derives one spelling from the other.
+
+*(Rules that keep being rediscovered)* Same defect as the rule below, across a file boundary, where no compiler and no reviewer sees both halves. Inputs were guarded in both directions for years while outputs were not, and outputs are the worse half: a wrong input is an error, a wrong output is silence.
+
+### What a student page asks for is what the hub requires, through the same function.
+
+*(Rules that keep being rediscovered)* is the one answer, and `tests/claim-mode.test.mjs` fails on a page that spells it by hand. And a team list built from broker issues skips a **refused** attempt (`outcome:rejected`), or the refused student is shown as the member of a team that exists nowhere (`frontend/src/lib/broker-teams.js`).
+
+### Whether a new acceptance is taken now is one judge, `lib/acceptance-window.mjs`, and nothing answers that question by comparing a clock with `opens_at`, `accepts_until` or `deadline_at` itself.
+
+*(Rules that keep being rediscovered)* A reader asking a different question of the deadline (the header's deadline stat, the confirm link's lifetime, the lock, grading, an extension) still reads `deadline_at`; `accepts_until` has no other question and `opens_at` one (`splitByOpening`: a repository created before its assignment opened is last year's), so a parse of either, or a comparison of either with a clock, anywhere else is a fork (the editor's cross-field checks compare the three dates with each other, and its past-date warning asks `scheduledWindow` of the boxes), and a surface that shows the acceptance deadline shows `acceptsUntilInForce` - never one after the deadline or one that cannot be read. `tests/acceptance-window.test.mjs` sweeps every source line outside the tests, workflows included, for one (a line, because a first version matched an expression and a method call walked past it; every file, because a second listed six directories), and `tests/live/acceptance-deadline.mjs` drills it end to end on the testbed (refused, moved and admitted, moved back and already-accepted; the grace hour, the team refusals and the pages are the unit and e2e suites') - run it the day a change lands here.
+
+### Two conditions that must agree are ONE named boolean.
+
+*(Rules that keep being rediscovered)* `tests/report.test.mjs`. **And the page's Refresh is the same decision, not a copy of it**: it kept "on time" for an on-time commit followed by a late one while the report said late, until the next rebuild changed it back; both call `classifySubmission` (`lib/submission-status.mjs`).
+
+### Fail closed.
+
+*(Rules that keep being rediscovered)* An unrecognised `roster_mode` is `enforced`; an absent nonce rejects; an absent `lock_down_enabled` is `true`. Never relax one of these to match a form default.
+
+### The roster is org-wide; the cohort is per assignment, and it is a LIST, not a rule.
+
+*(Rules that keep being rediscovered)* It holds **references** (`num:` / `login:`), never copies of student records - a second copy is how one student comes to exist twice and disagree with themselves. `students/roster.yml` itself is `ROSTER_PATH`, never re-spelled (`tests/roster-path.test.mjs`).
+
+### When a rule says "match on ANY of these", every surface reading that data obeys it - not just the gate.
+
+*(Rules that keep being rediscovered)* The acceptance gate used it; the cohort picker's checkbox asked `cohortSelected.has(cohortIdentity(s))` - one canonical key - so a student the gate admitted rendered **unticked**, and unticking her would have removed an identity that was not stored and left the real one behind. A relaxed match applied on one side only is worse than no relaxation: the screen and the gate disagree, and the screen is what a lecturer acts on.
+
+### A new identity form is added to `rosterIdentities` and to everything that reads one back, in the same commit - and the guard is derived, never a list.
+
+*(Rules that keep being rediscovered)* `email:` was taught to the minter alone.
+
+### A check that guards a rule asks the function that decides it.
+
+*(Rules that keep being rediscovered)* The same day's audit found seven more: a student number a cohort entry cannot hold, roster team columns copied into team files, a repository name over GitHub's 100 characters that only provisioning refused (`rosterFieldProblem`, `repositoryNameProblem`, `patternNameProblem`); each rule is read out of its schema by `tests/stored-field-rules.test.mjs` and `tests/repository-name-limits.test.mjs`. `tests/record-write-check.test.mjs`.
+
+### Never clear what is on screen before you have its replacement.
+
+*(Rules that keep being rediscovered)* Build into a local and assign once, or clear only where a branch is authoritative.
+
+### A gate belongs where its question can be answered, and a gate that cannot narrow will be routed around.
+
+*(Rules that keep being rediscovered)* A real course was refused over 300 portfolios from previous years of which perhaps two belonged to a returning student, and offered "delete 300 students' repositories" as one of two ways forward. `acceptance/accept.mjs` step 7 asks it with both halves in hand - this student, this name - after the `already-accepted` branch has excluded a retry and `isFirstMember` a group member joining a teammate's repository. `lib/existing-repo.mjs`, `lib/assignment-collision.mjs`.
+
+### A 403 can be a plan gate rather than a permission failure, and the two mean opposite things.
+
+*(Rules that keep being rediscovered)* Ask the live API what an endpoint returns on **each plan** before deciding what a failure means.
+
+### A generated name proves ownership only when it embeds the owner.
+
+*(Rules that keep being rediscovered)* `grp-{team_slug}` produces `grp-team-a`, and teams are per assignment (`teams/<id>/<slug>.json`) `lib/existing-repo.mjs`.
+
+### A protection guards the case you were thinking of, not the dangerous one - check the other direction.
+
+*(Rules that keep being rediscovered)* It did nothing when the assignment had *no* cohort, so the picker cheerfully narrowed a live assignment from the whole roster to whoever was ticked, refusing students who already held repositories. Measure the unprotected case before believing the protection.
+
+### `class_group` gates nothing. It is a filter.
+
+*(Rules that keep being rediscovered)* `lib/class-groups.mjs` holds only what a picker needs now. If a surface needs to know who is admitted, it asks `lib/cohort.mjs`; if it needs a headline, it uses the count.
+
+### Merge, never replace.
+
+*(Rules that keep being rediscovered)* A document rebuilt field-by-field from what a form shows drops whatever nobody listed.
+
+### A write decided from what it read asks again of the commit it lands on.
+
+*(Rules that keep being rediscovered)* `commitWithRebase` re-applies the same `changes` to whatever the branch became, which is right for a write that does not care and wrong for one decided from earlier reads: a team rename re-applied after a member's acceptance landed deleted the manifest that acceptance names, and `grade --login` wrote a summary of one student over everyone's. Pass `precondition` (`lib/gittree.mjs`): asked of each attempt's parent, a reason refuses the write, unretried. `tests/gittree.test.mjs`. Every Teams-tab write decided from what it read has one - rename, Undo copy, a member save, a move (`lib/team-write-guard.mjs`, `tests/team-write-guard.test.mjs`) - and a "has a member accepted?" asked at the click and again in the precondition is one function (`membersWithRecords`).
+
+### One source of truth per cross-surface concern.
+
+*(Rules that keep being rediscovered)* Three surfaces judged a stuck run - the dashboard, the watchdog and System Health - and the fix for the sentinel reached two: System Health still offered to cancel it (`lib/stuck-runs.mjs`, review 2026-10-14).
+
+### An escape and its inverse are one pair, in one file, round-tripped by a test.
+
+*(Rules that keep being rediscovered)* and not one owned the inverse, which is exactly how a half-rule survives. `lib/csv-cell.mjs`, `tests/csv-cell.test.mjs`.
+
+### A source sweep enumerates `tests/repo-files.mjs`, never the directory tree.
+
+*(Rules that keep being rediscovered)* is not read as a fork of every module, and a file not yet `git add`ed is still checked. A test whose subject is what is COMMITTED (a tracked credential, the directories Dependabot sees)
+
+### A record nothing regenerates has to be self-contained, and every repository in it is `owner/name`.
+
+*(Rules that keep being rediscovered)* It named the broker as `owner/name` and the archive as a bare repository name, leaving a reader to infer the org from the one document whose purpose is to need no context - and it got there by calling `archiveRepoName` (where a *new* archive goes) `lib/retired-manifest.mjs`, `tests/retired-manifest.test.mjs`.
+
+### A student surface reads only what a student's token can read, and only a live run proves which that is.
+
+*(Rules that keep being rediscovered)* The deadline reaches them as a variable on their own repository now (`lib/deadline-variable.mjs`), and what a reader may do is GitHub's answer, never assumed: a variable is readable with push access and 404 at triage or read, so a 404 is "none" only where `permissions.push` (measured, `tests/live/variable-probe.mjs`). **A screen is tested live with Playwright as the real accounts**, on a localhost dev server against real GitHub: `tests/live/ui/` (`npx playwright test --config tests/live/ui/playwright.live.config.mjs`).
+
+### Never set a success flag before the operation resolves.
+
+*(Rules that keep being rediscovered)* `ok = true` beside an un-awaited promise whose rejection goes to `() => {}` is a UI that lies.
+
+### Never describe behaviour the system does not have.
+
+*(Rules that keep being rediscovered)* A control that promises a queue, a retry or a guarantee nobody implemented is worse than no control.
+
+### A stored value is not a label.
+
+*(Rules that keep being rediscovered)* Enum fields get a label map in `frontend/src/lib/status-labels.js`, checked against the schema, falling back to the raw value rather than a blank.
+
+### Generated YAML is serialised, never concatenated.
+
+*(Rules that keep being rediscovered)* Build an object, hand it to the `yaml` library. One exception, and it is forced: `scripts/register-participating-org.mjs` appends to `participating-orgs.yml` by hand, because `setup-org.yml` deliberately runs with **no `npm ci`** and so cannot have the `yaml` library. It is confined to that one script, both logins are validated against `^[A-Za-z0-9](-?[A-Za-z0-9]){0,38}$` beside the write, and `tests/register-participating-org.test.mjs` parses what it produces with the real `yaml` library and validates it against the schema - which is the check the rule exists to give you.
+
+### No inline JavaScript in workflow YAML.
+
+*(Rules that keep being rediscovered)* eslint cannot see it, the tests cannot import it, and every value in it arrives by *shell* substitution into the source text.
+
+### A preview and the write it describes are ONE document.
+
+*(Rules that keep being rediscovered)* `diffRosters` returns `merged` and both importers commit *that*, because "preview here, build your own document there" is how a diff and a write come to disagree.
+
+### Showing a value and storing it are different decisions, with different rules.
+
+*(Rules that keep being rediscovered)* `lib/roster-harvest.mjs` reads what the collector already knows and **shows everything** except what merely repeats the login (`IlkayDuranPXL@github.com` beside `@IlkayDuranPXL` is the login twice), while **writing only** what `domainAllowed()` accepts - `email` is the claim join key, so a wrong one there rejects that student at acceptance. `rayane.waddah@student.pxl` is the case: a typo'd domain that is unwritable and is still the string that names the person, so it is shown and flagged, never hidden.
+
+### A finalize run is not once, so anything it undoes must be recorded where it looks.
+
+*(Rules that keep being rediscovered)* Lockdown reads `lockdowns/<id>/unlocked/` and skips those repositories, matched over `teamMembers` because a group repository is one object with one lock. **It reads them from GitHub when it plans, never the checkout** - taken before the cohort's collect, it undid a Reopen or a Lock again clicked in the minutes between - and the organization lock only adds (`keepCurrent`, an active ruleset's ids); taking one out is Reopen's alone. Where the deadline in force is later than the reopen, lockdown defers them to it and then locks them with a fresh snapshot; preservation and every reader of it judge THAT snapshot (`preservesSnapshot`), and the save says who stays locked.
+
+### Two writers of different trust on one field need the field to say which.
+
+*(Rules that keep being rediscovered)* `email_source` records it - absent means a person, which outranks both - and every writer that sets the address sets or clears it, including the inline edit and a CSV that changes it. A stale provenance marker is worse than none: it is confidently wrong.
+
+### A lock is a flag, not a fact - and its inverse is whatever locked it.
+
+*(Rules that keep being rediscovered)* `enforcement` flips (`lib/submission-lock.mjs`); `releaseSubmissionLock` sends that one field and **never deletes** the ruleset, because a re-created one without the App in `bypass_actors` locks this system out too, and never *creates* one, because an absent ruleset means nothing is locked. **A lock write reads its answer back** (`uncoveredIds`): an id the organization ruleset's answer does not list was not locked, and goes down the per-repository path.
+
+### `observed_at` is when the collector looked, never when the student acted.
+
+*(Rules that keep being rediscovered)* Comparing observation time to the deadline marked two students late on a finished exam for committing 6h50m and 54m *before* it - it can only ever err in that direction, and only against students who work up to the deadline. Submit tags were removed on 2026-10-14 for exactly that: a branch ruleset does not cover tags and a commit date is the student's to set, and lockdown, preservation and grading read the branch anyway.
+
+### A job that loops over students costs students x whatever it does per student - time it at the real size, against the job's own timeout - and the time per request is GitHub's, not ours, so it moves.
+
+*(Rules that keep being rediscovered)* It reads four at a time now (`COLLECT_CONCURRENCY`, `collect/collect.mjs`, rows in roster order), **and starts no student after its budget** (`COLLECT_BUDGET_MS`, seven of the job's ten minutes), naming the ones it did not reach in the org's "did not finish" notice: a leg the job's timeout cuts off is `cancelled`, which is not `failure()`, so it had posted nothing. A long loop stops itself and says where; the timeout is the backstop, never the plan. A shortcut through an API whose encoding is undocumented is checked against git's own hash and falls back, never trusted - and raising a timeout past an hour outlives the App token. A `[fail]` line names the request, its status and its seconds (`requestDetail`). Only a failure that was GitHub not answering, only once, only when everyone was reached and the budget lasts; a refusal is never tried again.
+
+### Whatever a job delivers, a later run must be able to deliver again - so it sends what each recipient is MISSING, not what the latest event changed.
+
+*(Rules that keep being rediscovered)* A starter sync sent "the newest template commit's files", so lab 3 of .NET Advanced, stopped after 31 of 111 students, became undeliverable the moment lab 4 was pushed: 43 students, silently, until someone counted. **The fallback is the recipient's own first state, not "the newest change" again:** a repository created from a template the assignment no longer uses matches no commit of it, and falling back to the head's parent sent a swapped-in template's newest commit and nothing before it - `.gitignore`, `.gitattributes` and `infra/` never arrived (`from_source: first-commit`). **The record says where the job LEFT each recipient (`at_sha`), not only what it aimed at:** a sync of an older commit leaves a student who was ahead where they were, and recorded at the target it put 68 students "at lab 3" for the next sync. **A first commit is starter code only when GitHub generated it** (`rootCommit`: no parent, the App's bot, `web-flow`, verified): after a force-pushed history "unchanged since the first commit" replaced a student's solution with the stub and deleted their files on `main`. And "matches no template commit" means a switch only on a **complete** listing. **What a student was sent is their row's `applied_files`, never the cohort's `selected_files`**, and **untouched is decided by content, not mode** (old syncs wrote executables as `100644`; `sameContent`). `tests/sync-range.test.mjs`, `tests/live/sync-range.mjs`, `tests/cli-sync-starter.test.mjs`.
+
+### What a repository was given is recorded, and "not started" and "the student's commits" are measured against it, never a count.
+
+*(Rules that keep being rediscovered)* A repository copied with the template's full history (`template_full_history`, provisioning's `createWithFullHistory` - for a git exercise with prepared branches, which GitHub's copy gives unrelated histories that cannot be merged, and a fork dies with a deleted private template) Provisioning records `starter_sha` and `starter_commit_count` after its own writes; the repository record is rebuilt whole, so its writer carries them over and the report asks every record naming the repository (`lib/starter-commit.mjs`, one rule for the report and the page's Refresh), and the hand-in walk leaves out everything reachable from `starter_sha` (`listHandIns` `given`, every caller). **Starter sync refuses such an assignment** (`syncRefusal`): their first commit IS the template's, so it read as generated starter code, and a file reset to it in the exercise would have been replaced. `tests/provision-full-history.test.mjs`, `tests/starter-commit.test.mjs`, `tests/e2e/109`. **Where nothing was recorded, the head itself is asked, never the count** (`headIsProvided`, `lib/untouched-repo.mjs`): GitHub's generated commit or the recorded start, with only the App's verified commits on top. "One commit" called a student's squashed history nothing handed in, and GitHub's copy plus provisioning's grading workflow from before starts were recorded handed in (one live: PXL-Systems-Expert, 2026-10-15). The collector and Refresh judge it into the observation (`head_provided`, at that commit only), lockdown asks it at the lock, and an observation without it keeps the old rule.
+
+### A derived document is rebuilt from its sources, so a fact written only into the derived document is undone by the next rebuild.
+
+*(Rules that keep being rediscovered)* Refresh now writes an observation too, through the collector's own builder (`lib/observation.mjs`), in the same commit. Write the SOURCE, then derive; never patch the output.
+
+### A record written only at the end records nothing about the run that did not reach the end - and that is the run someone needs to know about.
+
+*(Rules that keep being rediscovered)* A long job writes its record when it starts (and sends nothing if it cannot), as it goes, and at the end; it stops itself at a budget below its timeout so it can say where; and a record still `running` is checked against its run rather than believed (`lib/sync-status.mjs`).
+
+### A notification that depends on the recipient's settings is a notification you cannot claim was sent.
+
+*(Rules that keep being rediscovered)* An unassigned issue emails only people who WATCH the repository, and whether anyone watches is invisible to us - a lecturer who accepted their own assignment got nothing. The sync's tracking issue is assigned to the students whose records name the repository (`lib/sync-issue.mjs`), in a second call so an unassignable account never costs the issue, and the record keeps who GitHub actually assigned (`issue_assignees`).
+
+### A setting read once, at an event, needs a way to reach everyone that event already happened to - or it is irreversible in practice.
+
+*(Rules that keep being rediscovered)* `lib/permission-change.mjs` applies a change from the editor, and two measured facts shape it: a second grant leaves a PENDING invitation at its old permission (update the invitation itself, then check), and a changed permission past a student's deadline is an unlock (demotion undone; `admin` can edit a repository ruleset), so nobody past their own deadline is touched unless a lecturer reopened them.
+
+### An "already done" shortcut re-runs every gate the original passed, not only the one that changed.
+
+*(Rules that keep being rediscovered)* Ask of every early return: which checks below it does this skip, and did whoever wrote the thing it reuses run them?
+
+### A record that satisfied a rule is not satisfied for ever - "already done" has to ask "done by today's rules?".
+
+*(Rules that keep being rediscovered)* A claim binding was final: every acceptance and confirm link after the first said "already bound", so when deployment.yml began requiring `firstname.lastname@`, the 16 students bound to `12345678@` could never be corrected. The report judges `claim_format_allowed` from the CURRENT binding against TODAY's rule, never from the copy the acceptance froze.
+
+### A per-student decision that overrules the rules is STORED where every grader reads, never applied once.
+
+*(Rules that keep being rediscovered)* A chosen commit or a score by hand that lived only in the summary it produced would be reverted by the next Re-grade all, the nightly or `pxl-classroom grade`. `lib/grade-override.mjs` (`submission_sha`, `manual_score`) is asked first by `gradeStudent`; the CLI's own path asks it too, and its local runner refuses a chosen commit by name rather than grade the preserved one. **Every** reader reads it on every assignment - the nightly read `overrides/` only under a hand-in cap, so a score by hand elsewhere was replaced by the rules' score - and a score by hand needs no repository. **An append is written against the version it read** (`commitFile` `expectedSha`), and on a conflict read and appended again: a sha fetched afresh just before the write is the other writer's, and replaces their entry without a conflict. And "run it again" is offered only where GitHub's re-run can work - measured: a re-run replays the push, so a hand-in-gated run that skipped skips again, and a re-run REPLACES the commit's latest result (`lib/grading-rerun.mjs`, `tests/live/grading-rerun.mjs`).
+
+### A predicate that says "this changes anything" is called by every writer, never re-spelled.
+
+*(Rules that keep being rediscovered)* `claimPromotionChangesAnything` counted both directions; the nightly's `link-claims.mjs` checked `updated.length` alone, so a promoted row that only gained an ADDRESS was computed and never written, while RUNBOOK said the nightly folds it in.
+
+### A limit counted from something the subject can edit is a limit the subject can reset.
+
+*(Rules that keep being rediscovered)* Count from what they cannot rewrite or delete - the push runs AND the repository's push log (`/activity`), since a repository admin can delete runs but not the log - and treat either that could not be read as a failed read, never a count from the branch alone. The same for what they can TRIGGER and what they can DATE: a grading run the student dispatches themselves is a hand-in (`self-dispatched`), a re-run they press is no score (`lib/grading-attempt.mjs`), and lateness is when GitHub recorded the push, not the commit's own date - **the push log's time wherever it names the commit**, the run's creation less its allowance only where it does not (a queued run made an on-time push late, the allowance a late one on time). The summary keeps the graded hand-in's push (`graded_pushed_at`), and a run inside the two-minute margin is never shown as "after". `lib/submission-marker.mjs` `listHandIns`, `lib/hand-in-allowance.mjs`.
+
+### A counter that guards against guessing counts guesses - and every lock-out a student can reach has an override a lecturer can reach without a record to click on.
+
+*(Rules that keep being rediscovered)* **A success forgives the student's own typos, never a failure recorded against another address they could set for free**: those stay in `probes` until a success on that same address (`attemptsAfterSuccess`), because "clear on success" plus a free way to reach success made every count temporary. The public run log names no address and says nothing the roster decided; a reuse that passes every gate check upgrades the binding to `claimed_through: claim`.
+
+### A limit is written in its unit, and measures what costs something.
+
+*(Rules that keep being rediscovered)* A week is 168 hours; a limit that fires on normal use is how the real line goes unread.
+
+### A rejection is an outcome, not a failure.
+
+*(Rules that keep being rediscovered)* `rejected:*` exits 0; only `fail:*` goes red. The detail view reads it (`lib/rejection-notice.mjs`), from the **dedup key** rather than the prose beside it - that key is what the notifier already matches byte for byte, so it cannot drift without dedup breaking first, and `tests/rejection-notice.test.mjs` checks the workflow's literal against the builder. `tests/retry-refusal-changes-nothing.test.mjs`.
+
+### A route nothing links to does not ship.
+
+*(Frontend)* A `redirect` route is not one: it renders nothing, and it is how an address that was handed out (`/dashboard/:org/admin?edit=`)
+
+### A diagnostic is reachable when the page it sits on cannot load.
+
+*(Frontend)* System health on the Organization tab renders outside every loading and error state of that page: GitHub not answering is the case it exists for, and a check that appears only once everything has loaded is never there when it is needed.
+
+### A published field is a public field.
+
+*(Frontend)* Anything in an assignment's `title`/`description` reaches GitHub Pages; `lib/public-text.mjs` is the one judge.
+
+### The sign-in is kept on the computer, and every tab follows it.
+
+*(Frontend)* localStorage until GitHub's 8-hour expiry or a sign-out, through `frontend/src/lib/auth-storage.js` and nothing else; never refreshed, never kept past expiry. A tab whose stored sign-in changes reloads unless it has unsaved edits. The sign-in card does not carry a note about it; one was added and removed on request. `tests/auth-storage.test.mjs`, `tests/e2e/76`.
+
+### A prop the child never declared is a DOM attribute, not configuration.
+
+*(Frontend)* It falls through silently, and a same-named computed inside the child keeps winning - the Sandbox asked `<TeamsTable>` for the autograde variant twice and previewed the plain one. Drive the child's own inputs; `vue/no-undef-properties` and friends are errors now.
+
+### A question is asked in the page, through `frontend/src/lib/confirm.js`, never `window.confirm`, `prompt` or `alert`.
+
+*(Frontend)* The service answers an abandoned question *no*: a newer question replaces it, a completed navigation dismisses it. `tests/confirm-service.test.mjs`, `tests/e2e/97-confirm-dialogs.spec.mjs`.
+
+### A wrapper that holds a modal may not carry a transform.
+
+*(Frontend)* `transform`, `filter`, `perspective`, `will-change` or `contain` on ANY ancestor makes it the containing block for `position: fixed` descendants, so `.modal-overlay { inset: 0 }` sizes to that ancestor and the dialog renders `scrollY` pixels off-screen - a button that looks dead.
+
+### An inline editor may not change the size of the cell it opens in.
+
+*(Frontend)* `tests/e2e/63`.
+
+### The keystroke that opens a control must not be the one that commits it.
+
+*(Frontend)* Listen on `keydown` inside the control.
+
+### A suggestion is not an answer until a person accepts it.
+
+*(Frontend)* It fills a blank only, never overwrites a stored value, and accepting one clears the provenance marker the *bulk* path writes, because that marker records whether anybody looked.
+
+### A GET to GitHub from the browser is `cache: 'no-store'`.
+
+*(Frontend)* GitHub sends `Cache-Control: private, max-age=60` and the browser obeys it, so a read of something that just changed can be a minute old. `frontend/src/lib/api.js` and `lib/gittree.mjs` both send it; a new transport does too. `tests/gittree.test.mjs`.
+
+### An unsaved edit is asked about before anything irreversible, and written by Save alone.
+
+*(Frontend)* Stop accepting, Back to draft and Archive build their document from the form, so they are refused while edits wait rather than saving them unannounced (`runStateAction`). What counts as an edit is what a person can edit: the `invite_*` fields are the workflow's, and counting them made Regenerate look like an edit. `tests/e2e/94`.
+
+### The time beside data is when THAT data was read, and it sits beside the button that reads it again.
+
+*(Frontend)* **The time beside data is when THAT data was read, and it sits beside the button that reads it again** (DESIGN.md §4, `InfoBlock.vue`). `frontend/src/lib/data-freshness.js`, `tests/data-freshness.test.mjs`.
+
+### A status is worked out from facts each time it is shown, never kept in the tab that saw it happen.
+
+*(Frontend)* against the one the site serves (`lib/student-page-status.js`); a toast is never the only place a state or a failure is said, and a press says what it is doing before its first await. `tests/e2e/105`, `tests/e2e/106`.
+
+### The three big components are deliberately not split.
+
+*(Frontend)* are the first thing any reviewer reacts to, and the answer is no - not "not yet". They hold the assignment editor, the cohort table and the roster: the surfaces that run exams, where a refactor's failure mode is a silent behaviour change, and where the tests would move with the code rather than catch it. What would justify revisiting: substantial new features landing inside them, or more than one person working in them regularly. Fixing a specific defect inside these files is always fine; that is not what this rule is about.
+
+### Minimal-minutes.
+
+*(Shape of the system)* The system bills zero minutes when idle - do not add polling or marker-file triggers.

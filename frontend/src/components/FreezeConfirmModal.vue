@@ -90,7 +90,7 @@
 // and leaves out the extended and the reopened.
 //
 // `archiveRepoName` is a PROP rather than derived here: lib/archive-repo.mjs is
-// the only thing allowed to decide where a preservation goes (CLAUDE.md), and a
+// the only thing allowed to decide where a preservation goes (AGENTS.md), and a
 // dialog composing the name itself is exactly the second implementation that
 // rule forbids.
 import { computed } from 'vue'

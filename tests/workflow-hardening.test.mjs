@@ -764,8 +764,9 @@ test("no workflow runs JavaScript inline", () => {
   // arrives by SHELL substitution into the source text.
   //
   // publish-assignment.yml carried `node -p "require('./$JSON').state || ''"`
-  // past this rule because the rule was only ever written in CLAUDE.md, and it
-  // says `node -e`. `-p`/`--print` and `--eval` are the same thing.
+  // past this rule because the rule was only ever written in the rules file
+  // (then CLAUDE.md, now AGENTS.md), and it said `node -e`. `-p`/`--print` and
+  // `--eval` are the same thing.
   const offenders = [];
   for (const { file } of workflows()) {
     const raw = readFileSync(join(WORKFLOW_DIR, file), "utf8");
@@ -997,7 +998,7 @@ test("the provisioning App's key never reaches a public broker", () => {
 // hold ~4 KB by default; once the script exceeds that, the copy blocks on a
 // full pipe and Wait() never returns - actionlint hangs for ever, with no
 // output and no exit. Linux pipes hold 64 KB, so CI stays green throughout,
-// which is the worst possible shape: `npm run lint` is the command CLAUDE.md
+// which is the worst possible shape: `npm run lint` is the command AGENTS.md
 // says to trust, and it silently stopped terminating on 2026-08-26 when one
 // step in publish-assignment.yml reached 4145 bytes. The commit that did it
 // shipped with "local actionlint could not be run to completion" in its

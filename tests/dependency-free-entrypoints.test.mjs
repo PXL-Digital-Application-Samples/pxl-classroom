@@ -9,7 +9,7 @@
 //     the signature check that decides whether an acceptance is authorized, so
 //     if it cannot start, every student on every broker is refused.
 //   - setup-org.yml runs scripts/scaffold-control-repo.mjs before any
-//     dependency exists, which is why CLAUDE.md requires lib/control-layout.mjs
+//     dependency exists, which is why LESSONS.md requires lib/control-layout.mjs
 //     to stay dependency-free.
 //
 // A bare import anywhere in either graph is therefore not a slow start, it is

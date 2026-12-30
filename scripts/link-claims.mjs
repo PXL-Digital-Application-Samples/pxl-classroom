@@ -30,7 +30,7 @@ import { readFile, writeFile, readdir } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
-// Serialised by the library, never concatenated (CLAUDE.md) - and the same
+// Serialised by the library, never concatenated (AGENTS.md) - and the same
 // `stringify` the CLI writes this file with, so a nightly commit and a
 // `pxl-classroom roster` commit produce the same bytes rather than a diff that
 // is only formatting.

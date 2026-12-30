@@ -11,7 +11,7 @@
 // The 403 alone does not say that: a missing App permission answers the same
 // words. So the read-only sentence is said only when GitHub, asked afterwards,
 // answers that this account cannot push to the control repository. An answer
-// that could not be read is not evidence (CLAUDE.md, "Unreadable is not
+// that could not be read is not evidence (AGENTS.md, "Unreadable is not
 // evidence"): GitHub's own message is shown, as before.
 
 /**

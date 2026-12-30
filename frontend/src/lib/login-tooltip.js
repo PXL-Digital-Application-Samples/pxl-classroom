@@ -8,7 +8,7 @@
 // What it does NOT say is as deliberate as what it does (DESIGN.md §1.5):
 //   - a commit's time is its OWN timestamp, never when the collector looked
 //     (`latest_observed_at`) - observation time can only err late, and against
-//     exactly the students who work up to the deadline (CLAUDE.md);
+//     exactly the students who work up to the deadline (AGENTS.md);
 //   - a graded hand-in is shown at when GitHub recorded its push, the time its
 //     lateness was judged by (lib/submission-marker.mjs `handInShownTime`), and
 //     any other graded commit at its own timestamp - each line says which, as

@@ -129,7 +129,7 @@ test("an address without the required form is never written into a row", () => {
 });
 
 test("--dry-run writes nothing at all", () => {
-  // CLAUDE.md: dry-run is sacred. Byte-identical, not merely "looks the same".
+  // AGENTS.md: dry-run is sacred. Byte-identical, not merely "looks the same".
   const dir = control({
     students: [{ email: "alice@student.pxl.be", full_name: "Alice" }],
     claims: [claim("alice-pxl", 111, "alice@student.pxl.be")],

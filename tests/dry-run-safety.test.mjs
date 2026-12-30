@@ -1,6 +1,6 @@
 // `--dry-run` must have ZERO side effects: no API writes, no PRs, no commits.
 //
-// CLAUDE.md records this as sacred, and it records why: `feedback open
+// AGENTS.md records this as sacred, and it records why: `feedback open
 // --dry-run` once created real pull requests. That was a P0, fixed in e967035
 // - and until now NOTHING pinned it. Swept 2026-08-27: not one test in the
 // suite mentioned dry-run at all, so the exact bug could have walked back in

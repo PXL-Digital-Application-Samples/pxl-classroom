@@ -107,7 +107,7 @@
 // It is also why five class names appeared TWICE in
 // tests/fixtures/undeclared-classes.backlog.json - `autograde-modal`,
 // `score-banner`, `test-item-card`, `test-logs`, `tests-breakdown-list`. A class
-// used by more than one component belongs in style.css (CLAUDE.md), and the
+// used by more than one component belongs in style.css (AGENTS.md), and the
 // duplication is what made them multi-component in the first place.
 //
 // AutogradeModal.vue is the EDITOR - where a lecturer defines the checks. This

@@ -3,7 +3,7 @@
 // undeclared input with a 422 - at run time, in front of a lecturer, with a
 // toast that says the dispatch failed.
 //
-// This shipped once already. CLAUDE.md: setup-org.yml declares `target_org`
+// This shipped once already. LESSONS.md: setup-org.yml declares `target_org`
 // and `budget_owner_login`, both required, and the System Health fix sent
 // `org` - so the one-click repair "could never have worked". It was found by
 // someone trying it, not by anything here.
