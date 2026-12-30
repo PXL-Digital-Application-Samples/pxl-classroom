@@ -861,7 +861,7 @@ import { getToken, getUser } from '../lib/auth.js'
 import HelpButton from './HelpButton.vue'
 import { commitFile, getRepoContent, listRepoDir, listClaims, deleteFile, ghApi, githubAccountExists } from '../lib/api.js'
 // The one join between a claim and a roster entry. See lib/claim-bindings.mjs.
-import { indexClaims, bindingForEntry } from '../lib/claim-bindings.js'
+import { indexClaims, bindingForEntry, unpinForgottenClaim } from '../lib/claim-bindings.js'
 import { normalizeEmail, domainAllowed, resolveAddressFormat } from '../lib/claim.js'
 import { harvestPlan, applyHarvest } from '../lib/roster-harvest.js'
 // The SAME planner the nightly runs. Imported, never re-implemented: a review
@@ -2372,12 +2372,20 @@ async function confirmUnlink(student, binding) {
     toast.error(`Cannot unlink: ${claimsFailed.value || 'some'} claim record(s) could not be read, so the bindings shown are incomplete.`)
     return
   }
+  // The row the claim pinned, if the nightly fold or a Link already wrote this
+  // account onto it: left there, the claim gate refuses the address to anyone
+  // else, so the student it belongs to could never claim it
+  // (lib/claim-bindings.mjs `unpinForgottenClaim`).
+  const unpin = unpinForgottenClaim(existingRoster.value, binding.claim)
   // "Forget this account", as the menu item says (DESIGN.md §1.7): it was
   // asked as "Unlink", a word for our data, under a button that said otherwise.
   const ok = await askConfirm({
     title: `Forget @${binding.login} for ${binding.claim.email}?`,
     paragraphs: [
       `${who} can confirm any allowed address again. Their repository and acceptance are untouched.`,
+      ...(unpin.changed.length
+        ? [`The roster row for ${binding.claim.email} is no longer tied to @${binding.login}, so the address can be claimed again.`]
+        : []),
     ],
     confirmLabel: 'Forget this account',
     destructive: true,
@@ -2409,7 +2417,10 @@ async function confirmUnlink(student, binding) {
     // 404 is the end state we wanted: a student who never exhausted their
     // attempts has no counter file, which is the common case and not a failure.
     const attemptsRes = await deleteFile(token, props.org, controlRepo, `students/claim-attempts/${id}.json`, message)
-    if (!attemptsRes.ok && attemptsRes.status !== 404) {
+    const unpinProblem = unpin.changed.length ? await unpinRow(token, unpin.roster, binding) : null
+    if (unpinProblem) {
+      toast.warning(`Unlinked @${binding.login}, but ${unpinProblem}`)
+    } else if (!attemptsRes.ok && attemptsRes.status !== 404) {
       toast.warning(
         `Unlinked @${binding.login}, but their failed-attempt counter could not be cleared (HTTP ${attemptsRes.status}). If they are locked out, clear it before they retry.`
       )
@@ -2417,11 +2428,33 @@ async function confirmUnlink(student, binding) {
       toast.success(`Unlinked @${binding.login}. They can claim again.`)
     }
     await loadClaims()
+    if (unpin.changed.length) await loadExisting()
   } catch (e) {
     toast.error(`Could not unlink: ${e?.message || e}`)
   } finally {
     unlinking.value = false
   }
+}
+
+// The roster write behind Forget: the row the forgotten claim pinned, unpinned.
+// Refused, never overwritten, when the roster changed since the page loaded -
+// the rule the one-cell edit follows. Returns null when written, or what went
+// wrong in words, for the toast.
+async function unpinRow(token, nextRoster, binding) {
+  const stillPinned = `the roster row for ${binding.claim.email} still names @${binding.login}, so nobody else can claim that address until it is cleared`
+  const { valid, errors } = await validateAgainst('roster', nextRoster)
+  if (!valid) return `${stillPinned} (the roster would be invalid: ${rosterSchemaErrors(errors, nextRoster)}).`
+  const onDisk = await getRepoContent(token, props.org, controlRepo, ROSTER_PATH)
+  if (onDisk !== null && onDisk !== rosterRaw.value) {
+    return `${stillPinned}: the roster changed since this page loaded. Reload and forget the account again.`
+  }
+  const res = await commitFile(
+    token, props.org, controlRepo, ROSTER_PATH,
+    stringifyYaml(nextRoster),
+    `Untie ${binding.claim.email} from @${binding.login} (account forgotten)`,
+    { baseContent: rosterRaw.value },
+  )
+  return res.ok ? null : `${stillPinned}: ${writeFailure(res)}`
 }
 
 const resettingAttempts = ref(false)

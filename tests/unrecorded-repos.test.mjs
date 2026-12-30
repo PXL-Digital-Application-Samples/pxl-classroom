@@ -151,10 +151,11 @@ function controlDir({ fullHistory = false, recordFullHistory = false, opensAt = 
 const GENERATED = { sha: "gen", parents: [], committer: { login: "web-flow" }, author: { login: "pxl-classroom-provisioner[bot]" }, commit: { verification: { verified: true } } };
 const PUSHED = { sha: "work", parents: [{ sha: "gen" }], committer: { login: "web-flow" }, author: { login: "a-student" }, commit: { verification: { verified: false } } };
 
-async function run({ listStatus = 200, repos, fullHistory = false, recordFullHistory = false, opensAt = null, ownAttempts = {}, repoRecords = {}, idRecords = {}, userStatus = {} } = {}) {
-  // Every login asked by name, and what GitHub answers: an account, unless
-  // `userStatus` says otherwise.
+async function run({ listStatus = 200, repos, fullHistory = false, recordFullHistory = false, opensAt = null, ownAttempts = {}, repoRecords = {}, idRecords = {}, userStatus = {}, idStatus = {} } = {}) {
+  // Every login asked by name and every account asked by id, and what GitHub
+  // answers: an account, unless `userStatus` / `idStatus` says otherwise.
   const askedUsers = [];
+  const askedIds = [];
   const list = repos ?? [
     { name: "lab-ann", from: "Org/starter" },
     { name: "lab-TimoHubner444", from: "Org/starter" },
@@ -174,6 +175,13 @@ async function run({ listStatus = 200, repos, fullHistory = false, recordFullHis
       askedUsers.push(login);
       const status = userStatus[login] ?? 200;
       return status === 200 ? send(200, { login, id: 5 }) : send(status, { message: "Not Found" });
+    }
+    const byId = url.match(/^\/user\/(\d+)$/);
+    if (byId) {
+      const id = Number(byId[1]);
+      askedIds.push(id);
+      const status = idStatus[id] ?? 200;
+      return status === 200 ? send(200, { login: "someone", id }) : send(status, { message: "Not Found" });
     }
     if (url === "/orgs/Org/repos") return listStatus === 200 ? send(200, list.map((r) => ({ name: r.name, ...(r.created ? { created_at: r.created } : {}) }))) : send(listStatus, { message: "no" });
     // Who can open it, who is invited, and what is in it: asked of a
@@ -218,7 +226,7 @@ async function run({ listStatus = 200, repos, fullHistory = false, recordFullHis
       child.stdout.on("data", (d) => (log += d));
       child.stderr.on("data", (d) => (log += d));
       child.on("error", reject);
-      child.on("close", (status) => resolve({ status, log, askedUsers, outputs: existsSync(out) ? readFileSync(out, "utf8") : "" }));
+      child.on("close", (status) => resolve({ status, log, askedUsers, askedIds, outputs: existsSync(out) ? readFileSync(out, "utf8") : "" }));
     });
   } finally {
     await new Promise((r) => server.close(r));
@@ -291,16 +299,31 @@ test("a login no account holds and no record knows: marked, never pressed, and t
   assert.match(res.outputs, /^retry=\[\]$/m, "a Retry for a name nobody holds is a red run every night");
   assert.doesNotMatch(res.outputs, /has pressed \*\*Retry\*\* itself/);
   assert.deepEqual(parseUnrecordedLines(detailsOf(res)).map((l) => [l.login, l.noAccount]), [["TimoHubner444", true]]);
-  assert.match(detailsOf(res), /`TimoHubner444`: no GitHub account has that name now, and no record says which account it was, so \*\*Retry\*\* cannot add them/);
-  assert.match(res.log, /lab-TimoHubner444 \(TimoHubner444, no GitHub account has this name\)/);
+  assert.match(detailsOf(res), /`TimoHubner444`: no GitHub account can be found for that name now \(none is called that, and none on record still exists\), so \*\*Retry\*\* cannot add them/);
+  assert.match(res.log, /lab-TimoHubner444 \(TimoHubner444, no GitHub account found for it\)/);
 });
 
 test("a login a record gives an account for is never asked by name: Retry finds a renamed student by id", async () => {
   const res = await run({ idRecords: { TimoHubner444: 77 }, userStatus: { TimoHubner444: 404 } });
   assert.equal(res.status, 0, res.log);
   assert.deepEqual(res.askedUsers, []);
+  assert.deepEqual(res.askedIds, [77]);
   assert.deepEqual(parseUnrecordedLines(detailsOf(res)).map((l) => [l.login, l.noAccount]), [["TimoHubner444", false]]);
-  assert.doesNotMatch(detailsOf(res), /no GitHub account has/);
+  assert.doesNotMatch(detailsOf(res), /no GitHub account can be found/);
+});
+
+// Independent review, 2026-12-30: the account on record was deleted, so Retry
+// stops at "could not be read", and the line still offered it.
+test("an account on record that was deleted is marked like a name nobody holds, and never pressed", async () => {
+  const res = await run({
+    ownAttempts: { TimoHubner444: new Date(Date.now() - 3600_000).toISOString() },
+    idRecords: { TimoHubner444: 77 },
+    idStatus: { 77: 404 },
+  });
+  assert.equal(res.status, 0, res.log);
+  assert.deepEqual(res.askedUsers, []);
+  assert.deepEqual(parseUnrecordedLines(detailsOf(res)).map((l) => [l.login, l.noAccount]), [["TimoHubner444", true]]);
+  assert.match(res.outputs, /^retry=\[\]$/m, res.log);
 });
 
 test("a name lookup that did not answer marks nothing, and the line keeps its Retry", async () => {
@@ -308,7 +331,7 @@ test("a name lookup that did not answer marks nothing, and the line keeps its Re
   assert.equal(res.status, 0, res.log);
   assert.deepEqual(res.askedUsers, ["TimoHubner444"]);
   assert.deepEqual(parseUnrecordedLines(detailsOf(res)).map((l) => [l.login, l.noAccount]), [["TimoHubner444", false]]);
-  assert.doesNotMatch(detailsOf(res), /no GitHub account has/);
+  assert.doesNotMatch(detailsOf(res), /no GitHub account can be found/);
 });
 
 test("autoRetryable: never a login no account holds", () => {

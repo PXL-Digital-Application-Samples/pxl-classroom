@@ -112,11 +112,11 @@ test.describe('107 - repositories nobody recorded', () => {
   // `noAccountByName`); the page says so and offers nothing to press.
   test('a login no GitHub account holds: said so, and no Retry', async ({ page }) => {
     const { dispatches } = await open(page, {
-      extraLines: '- `lab-3-gonenow` - student `gonenow` (assignment `lab-3`) - no GitHub account has this name\n',
+      extraLines: '- `lab-3-gonenow` - student `gonenow` (assignment `lab-3`) - no GitHub account found for it\n',
     });
     const gone = line(page, 'lab-3-gonenow');
     await expect(gone).toHaveAttribute('data-advice', 'no-account');
-    await expect(gone).toContainText('No GitHub account is called @gonenow now');
+    await expect(gone).toContainText('No GitHub account can be found for @gonenow now');
     await expect(gone.getByRole('button')).toHaveCount(0);
     // The other lines are read as before.
     await expect(line(page, 'lab-3-bob').getByRole('button', { name: 'Retry @bob' })).toBeVisible();

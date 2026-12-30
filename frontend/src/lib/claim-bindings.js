@@ -22,4 +22,5 @@ export {
   orphanClaims,
   claimSummary,
   describeBinding,
+  unpinForgottenClaim,
 } from '../../../lib/claim-bindings.mjs'

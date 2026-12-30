@@ -25,6 +25,7 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { generateClaimKeypair, encryptClaim } from "../lib/claim.mjs";
+import { unpinForgottenClaim } from "../lib/claim-bindings.mjs";
 import { startRepoProbe } from "./fixtures/repo-probe.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -600,6 +601,49 @@ test("CLAIM MODE: a row tied to another account is taken, whoever knows its addr
 test("CLAIM MODE: a row tied to this account is still claimed by it", () => {
   const res = run(makeDir({ over: claimMode, roster: pinnedRoster(GITHUB_ID) }), { CLAIM_PRIVATE_KEY: keys.privateKey, CLAIM_PAYLOAD: SEALED.aliceNamed });
   assert.equal(res.outputs.outcome, "accepted", res.stdout + res.stderr);
+});
+
+// Independent review, 2026-12-30. Forget deleted the wrong account's claim but
+// left its id on the row, so the student the address belongs to was refused on
+// every try. Forget now unpins the row through `unpinForgottenClaim`; this runs
+// the gate on the roster it writes.
+test("CLAIM MODE: after the wrong account is forgotten, the student the address belongs to can claim it", () => {
+  const wrong = { email: namedRoster.students[0].email, github_id: 7, github_login: "mallory" };
+  const pinned = { schema_version: 2, students: [{ ...namedRoster.students[0], github_id: 7, github_login: "mallory" }] };
+  const { roster, changed } = unpinForgottenClaim(pinned, wrong);
+  assert.equal(changed.length, 1);
+  assert.equal(roster.students[0].github_id, undefined);
+  assert.equal(roster.students[0].github_login, undefined);
+  assert.equal(roster.students[0].email, namedRoster.students[0].email);
+
+  const before = run(makeDir({ over: claimMode, roster: pinned }), { CLAIM_PRIVATE_KEY: keys.privateKey, CLAIM_PAYLOAD: SEALED.aliceNamed });
+  assert.equal(before.outputs.outcome, "rejected:claim-taken", before.stdout + before.stderr);
+  const after = run(makeDir({ over: claimMode, roster }), { CLAIM_PRIVATE_KEY: keys.privateKey, CLAIM_PAYLOAD: SEALED.aliceNamed });
+  assert.equal(after.outputs.outcome, "accepted", after.stdout + after.stderr);
+});
+
+test("Forget unpins only the row that claim pinned, and keeps a promoted row's login", () => {
+  const claim = { email: "a@student.pxl.be", github_id: 7 };
+  const doc = {
+    schema_version: 2,
+    students: [
+      { full_name: "A", email: "A@student.pxl.be", github_id: 7, github_login: "mallory" },
+      { full_name: "B", email: "b@student.pxl.be", github_id: 7, github_login: "mallory" },
+      { full_name: "C", email: "a@student.pxl.be", github_id: 8, github_login: "carol" },
+    ],
+  };
+  const { roster, changed } = unpinForgottenClaim(doc, claim);
+  assert.equal(changed.length, 1);
+  assert.deepEqual(roster.students[0], { full_name: "A", email: "A@student.pxl.be" });
+  assert.equal(roster.students[1], doc.students[1]);
+  assert.equal(roster.students[2], doc.students[2]);
+
+  const promoted = { schema_version: 2, students: [{ email: "a@student.pxl.be", github_id: 7, github_login: "mallory", source: "accepted" }] };
+  assert.deepEqual(unpinForgottenClaim(promoted, claim).roster.students[0], { email: "a@student.pxl.be", github_login: "mallory", source: "accepted" });
+
+  const untouched = unpinForgottenClaim(doc, { email: "x@student.pxl.be", github_id: 7 });
+  assert.equal(untouched.roster, doc);
+  assert.equal(unpinForgottenClaim(null, claim).changed.length, 0);
 });
 
 test("REUSE: a binding to an address whose row is tied to another account is refused as taken", () => {

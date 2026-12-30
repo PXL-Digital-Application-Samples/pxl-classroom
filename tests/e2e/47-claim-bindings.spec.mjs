@@ -10,6 +10,7 @@
 // still passed.
 
 import { test, expect } from '@playwright/test';
+import { parse as parseYaml } from 'yaml';
 import { setupStandardMockRoutes, injectAuth, answerConfirm } from '../fixtures/e2e-fixtures.mjs';
 
 const ORG = 'PXL-2TIN-CloudEssentials-2627';
@@ -151,6 +152,31 @@ test.describe('47 - Unlink', () => {
     await expect(row(page, 'Alice Claimed').locator('.badge-success')).toHaveCount(0);
     await openRowMenu(page, 'Alice Claimed');
     await expect(forgetItem(page)).toHaveCount(0);
+  });
+
+  // Independent review, 2026-12-30: the nightly fold had written the wrong
+  // account onto Alice's row, Forget deleted only the claim, and the claim gate
+  // then refused her own address on every try.
+  test('forgetting an account the roster row was tied to unties the row too, and says so first', async ({ page }) => {
+    const contentWrites = [];
+    const pinned = ROSTER.map((s) => (s.full_name === 'Alice Claimed' ? { ...s, github_login: 'mallory', github_id: 111 } : s));
+    await injectAuth(page, LECTURER);
+    await setupStandardMockRoutes(page, { currentUser: LECTURER, roster: pinned, claims: [claim('mallory', 111, 'alice@student.pxl.be')], contentWrites });
+    await page.goto(`/dashboard/${ORG}/roster`);
+
+    await openRowMenu(page, 'Alice Claimed');
+    await forgetItem(page).click();
+    await expect(page.locator('.confirm-dialog')).toContainText('The roster row for alice@student.pxl.be is no longer tied to @mallory');
+    await answerConfirm(page);
+
+    await expect.poll(() => contentWrites.find((w) => w.path === 'students/roster.yml')).toBeTruthy();
+    const written = contentWrites.find((w) => w.path === 'students/roster.yml').content;
+    const alice = parseYaml(written).students.find((s) => s.full_name === 'Alice Claimed');
+    expect(alice.github_id).toBeUndefined();
+    expect(alice.github_login).toBeUndefined();
+    expect(alice.email).toBe('alice@student.pxl.be');
+    // Only that row: Dave keeps his login.
+    expect(parseYaml(written).students.find((s) => s.full_name === 'Dave Mismatch').github_login).toBe('dave-pxl');
   });
 
   test('declining the confirmation changes nothing', async ({ page }) => {

@@ -12,7 +12,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join, dirname, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseCheckRunScore, pickAutogradeCheckRun, unscoredRun } from "../lib/check-run-score.mjs";
+import { ACTIONS_ANNOTATIONS_PER_JOB, parseCheckRunScore, pickAutogradeCheckRun, unscoredRun } from "../lib/check-run-score.mjs";
 import { fetchCheckRunAnnotations } from "../lib/check-run-annotations.mjs";
 import { repoFiles } from "./repo-files.mjs";
 
@@ -213,6 +213,34 @@ test("the reporter's own two annotations agree, so a printed copy of the real sc
   assert.equal(parsed.total, 20);
 });
 
+// Independent review, 2026-12-30. An Actions job keeps 50 annotations and drops
+// the rest, so code that prints enough of its own leaves its forged score the
+// only one. The flood here never says a score; the forged line alone does.
+test("a grading job at GitHub's annotation cap has no score, even when only one score survived", () => {
+  const flood = Array.from({ length: ACTIONS_ANNOTATIONS_PER_JOB - 1 }, (_, i) => ({ annotation_level: "notice", title: "", message: `line ${i}` }));
+  const capped = [{ annotation_level: "notice", title: "Autograding complete", message: "Points 20/20" }, ...flood];
+  const parsed = parseCheckRunScore({ ...LIVE_RUN, app: { slug: "github-actions" } }, capped, 20);
+  assert.equal(parsed.graded, false);
+  assert.equal(parsed.matched, false);
+  assert.equal(parsed.capped, true);
+
+  const said = unscoredRun({ short: "abc1234", status: "completed", conclusion: parsed.conclusion, capped: parsed.capped });
+  assert.equal(said.kind, "no-result");
+  assert.match(said.reason, /limit of 50 annotations/);
+});
+
+test("one annotation under the cap still grades, and a run another app made has no cap", () => {
+  const flood = Array.from({ length: ACTIONS_ANNOTATIONS_PER_JOB - 1 - LIVE_ANNOTATIONS.length }, (_, i) => ({ annotation_level: "error", title: "", message: `test ${i} failed` }));
+  const under = [...flood, ...LIVE_ANNOTATIONS];
+  assert.equal(under.length, ACTIONS_ANNOTATIONS_PER_JOB - 1);
+  assert.equal(parseCheckRunScore(LIVE_RUN, under, 20).earned, 12);
+
+  const many = [...flood, ...flood, ...LIVE_ANNOTATIONS];
+  const other = parseCheckRunScore({ ...LIVE_RUN, app: { slug: "some-ci" } }, many, 20);
+  assert.equal(other.graded, true);
+  assert.equal(other.earned, 12);
+});
+
 test("annotations must be an array - a stale positional call fails loudly", () => {
   // The old signature was (run, defaultTotal). A caller left un-updated would
   // otherwise grade a whole cohort against no annotations and silently record
@@ -286,8 +314,9 @@ test("fetchCheckRunAnnotations walks pages until a short one", async () => {
   assert.equal(paths.length, 2);
   assert.match(paths[0], /^\/repos\/Org\/repo\/check-runs\/42\/annotations\?per_page=100&page=1$/);
 
-  // And the score on page two is found, which is the reason for the walk.
-  const parsed = parseCheckRunScore(LIVE_RUN, res.annotations, 5);
+  // And the score on page two is found, which is the reason for the walk. A run
+  // from another app: an Actions job never holds 101 (ACTIONS_ANNOTATIONS_PER_JOB).
+  const parsed = parseCheckRunScore({ ...LIVE_RUN, app: { slug: "some-ci" } }, res.annotations, 5);
   assert.equal(parsed.earned, 5);
 });
 

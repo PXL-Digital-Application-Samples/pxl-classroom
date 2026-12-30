@@ -302,6 +302,31 @@ for (const c of CASES) {
   });
 }
 
+// Independent review, 2026-12-30. Unlink deleted the claim and left its account
+// on the roster row, so the claim gate kept refusing the address to the student
+// it belongs to. The row is now untied in the same run, and only when it names
+// that account.
+test("roster unlink unties the roster row the claim pinned, and --dry-run only says so", () => {
+  const repo = {
+    ...controlRepo(),
+    "students/roster.yml":
+      "schema_version: 2\nstudents:\n" +
+      '  - student_number: "1"\n    full_name: Alice A\n    email: alice@student.pxl.be\n    github_login: alice\n    github_id: 1001\n' +
+      '  - student_number: "2"\n    full_name: Bob B\n    email: bob@student.pxl.be\n    github_login: bob\n    github_id: 1002\n',
+  };
+  const argv = ["roster", "unlink", "--login", "alice", "--org", ORG, "--force"];
+
+  const wet = runCli(argv, { repo, caseId: "unlink-unpin" });
+  assert.equal(wet.status, 0, wet.stderr);
+  assert.match(wet.stdout, /the roster row for alice@student\.pxl\.be is untied from account id 1001/);
+  assert.match(wet.stdout, /untied 1 roster row\(s\)/);
+  assert.ok(wet.mutations.some((r) => /\/git\/(commits|refs)/.test(r.path)), wet.log.map((r) => `${r.method} ${r.path}`).join("\n"));
+
+  const dry = runCli([...argv, "--dry-run"], { repo, caseId: "unlink-unpin" });
+  assert.match(dry.stdout, /is untied from account id 1001/);
+  assert.deepEqual(dry.mutations, []);
+});
+
 test("every --dry-run in the CLI is accounted for here", () => {
   const declared = [];
   for (const file of readdirSync(CMD_DIR).filter((f) => f.endsWith(".mjs"))) {

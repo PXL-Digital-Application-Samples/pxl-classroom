@@ -396,11 +396,11 @@ function lineAdvice(l) {
   if (!l.login) {
     return { kind: 'unknown', text: "Which student it belongs to cannot be read from its name, so it cannot be retried from here. Open the repository to see whose it is." }
   }
-  // NO ACCOUNT HAS THIS NAME, and no record says which account it was: the
-  // nightly asked (lib/unrecorded-repos.mjs `noAccountByName`). Retry stops at
-  // "No GitHub account named", so none is offered.
+  // NO ACCOUNT FOR THIS LINE: none by this name, or the one on record was
+  // deleted. The nightly asked (lib/unrecorded-repos.mjs `noAccountByName`), and
+  // Retry would stop at either, so none is offered.
   if (l.noAccount) {
-    return { kind: 'no-account', text: `No GitHub account is called @${l.login} now, and no record says which account it was, so Retry cannot add them. Open the repository: if nothing in it is needed, delete it on GitHub, and this line clears the next night.` }
+    return { kind: 'no-account', text: `No GitHub account can be found for @${l.login} now (none is called that, and none on record still exists), so Retry cannot add them. Open the repository: if nothing in it is needed, delete it on GitHub, and this line clears the next night.` }
   }
   if (deadlinePassed(l)) {
     return { kind: 'late', text: "Its deadline has passed, so this student was not collected at it; their work is in the repository. Retry adds them to the assignment's list now, and asks first." }

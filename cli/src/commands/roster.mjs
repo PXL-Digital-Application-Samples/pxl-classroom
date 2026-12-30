@@ -47,6 +47,7 @@ import {
   orphanClaims,
   claimSummary,
   describeBinding,
+  unpinForgottenClaim,
 } from "../../../lib/claim-bindings.mjs";
 import { claimAttemptsPath, normalizeEmail, resolveAddressFormat } from "../../../lib/claim.mjs";
 import { CLAIM_ADDRESS_FORMAT } from "../../../lib/deployment.mjs";
@@ -316,6 +317,20 @@ export function registerRosterCommand(program) {
       for (const c of wanted) {
         process.stdout.write(`  - @${c.github_login} (id ${c.github_id}) is bound to ${c.email}, claimed via ${c.claimed_via}\n`);
       }
+      // The rows these claims pinned (lib/claim-bindings.mjs unpinForgottenClaim):
+      // left naming the account, the claim gate refuses the address to anyone
+      // else, so "the student can claim again" would be false.
+      const { roster: rosterNow, sha: rosterSha } = await fetchExistingRoster(octokit, { org });
+      let unpinned = rosterNow;
+      const unpinnedRows = [];
+      for (const c of wanted) {
+        const step = unpinForgottenClaim(unpinned, c);
+        unpinned = step.roster;
+        unpinnedRows.push(...step.changed);
+      }
+      for (const r of unpinnedRows) {
+        process.stdout.write(`  - the roster row for ${r.email} is untied from account id ${r.github_id}\n`);
+      }
       process.stdout.write(
         `\nUnlinking removes the binding and the failed-attempt counter, so the student can claim again.\n` +
         `Their repository and acceptance are untouched.\n`,
@@ -349,6 +364,20 @@ export function registerRosterCommand(program) {
           message: `Unlink claim for @${c.github_login} (${c.email})`,
         });
         process.stdout.write(`  unlinked @${c.github_login}: removed ${removed.length} file(s)\n`);
+      }
+      if (unpinnedRows.length) {
+        const { valid, errors } = await validateAgainst("roster", unpinned);
+        if (!valid) {
+          process.stderr.write(`Not untying the roster row(s): the roster would be invalid:\n${formatAjvErrors(errors)}\n`);
+          process.exit(1);
+        }
+        const result = await writeRoster(octokit, {
+          org,
+          message: `Untie ${unpinnedRows.map((r) => r.email).join(", ")} from the forgotten account (roster unlink)`,
+          content: yamlStringify(unpinned),
+          readSha: rosterSha,
+        });
+        process.stdout.write(`  untied ${unpinnedRows.length} roster row(s): ${result.commitSha}\n`);
       }
     });
 
