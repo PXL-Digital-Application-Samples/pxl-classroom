@@ -7,8 +7,7 @@ Rules only, a line or two each. What the system is: [ARCHITECTURE.md](ARCHITECTU
 ## Git
 
 - **No pull requests.** Commit and push directly to `main`. Never branch "to be safe".
-- **Dependabot's pull requests are the one exception.** `ci.yml` runs on them and nobody else's (the same `if:` on every job, never `pull_request_target`); its branches exist through a bypass for that app, never an excluded branch pattern. Merging one is ADMIN.md §8.
-- **`beta` is the other exception: the SPA's channel in production** (ARCHITECTURE.md §10.8, ADMIN.md §9), off unless the repository variable `BETA_CHANNEL` is `on`, merged into `main` and deleted after. Same data: nothing written there is a test. Its code never runs in a job holding a credential, its `schemas/` equal `main`'s, its links point at production. No CI: lint and test locally before pushing.
+- **Dependabot's pull requests are the only exception.** `ci.yml` runs on them and nobody else's (the same `if:` on every job, never `pull_request_target`); its branches exist through a bypass for that app, never an excluded branch pattern. Merging one is ADMIN.md §8.
 - **End commit messages with the standard `Co-Authored-By` trailer, and its address is an identity claim**: GitHub resolves it by email, so a vendor's noreply address or an `@users.noreply.github.com` one, never a plausible mailbox at a real domain.
 - **A commit pushed to someone else's pull request becomes a `Co-authored-by` trailer when it is squash-merged**, so anything pushed to a Dependabot branch is authored with a `@users.noreply.github.com` address (`git -c user.email=...`, ADMIN.md §8).
 - **A `GITHUB_TOKEN` in the environment wins over the saved login, so a push fails if it holds a dummy token**: empty it for the push (`$env:GITHUB_TOKEN=""; git push origin main` in PowerShell).
@@ -40,7 +39,7 @@ Rules only, a line or two each. What the system is: [ARCHITECTURE.md](ARCHITECTU
 - **A reference table lives in exactly one section; everywhere else links to it.**
 - **Section numbers are a public API**: count the references before renumbering one.
 - **No em dashes, and no en dashes either**, numeric ranges included: a spaced hyphen, a comma, a colon or parentheses. Inline code is exempt, and so is the SPA's no-value glyph (DESIGN.md §1.7).
-- **No top-level planning, progress or review documents**, except: `OPEN-ITEMS.md`, a register of known infrastructure gaps, each with the command that says whether it is still open; `BETA-UX.md`, only on `beta`, deleted when `beta` merges; `REVIEW-TRACKER.md`, a running review's findings, deleted once every row is closed and its decisions are written where they stay (the last one: `git show d35cd6c:REVIEW-TRACKER.md`).
+- **No top-level planning, progress or review documents**, except: `OPEN-ITEMS.md`, a register of known infrastructure gaps, each with the command that says whether it is still open; `REVIEW-TRACKER.md`, a running review's findings, deleted once every row is closed and its decisions are written where they stay (the last one: `git show d35cd6c:REVIEW-TRACKER.md`).
 
 ## Credentials and workflow safety
 
